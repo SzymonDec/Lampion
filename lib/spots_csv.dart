@@ -1,0 +1,231 @@
+import 'dart:convert';
+
+import 'spot.dart';
+
+/// The columns Lampion knows. Any other column goes into [Spot.extra].
+const spotColumns = [
+  'id',
+  'name',
+  'code',
+  'kind',
+  'person',
+  'status',
+  'lat',
+  'lon',
+  'note',
+  'hung_lat',
+  'hung_lon',
+  'accuracy',
+  'hung_at',
+];
+
+/// Something is wrong with the file. The message is written for the user.
+class SpotsFileException implements Exception {
+  const SpotsFileException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// The spots from a file, and how many of them had no id and got a new one.
+typedef SpotsFile = ({List<Spot> spots, int newIds});
+
+/// Reads the contents of spots.csv.
+///
+/// Throws a [SpotsFileException] if anything is wrong, so a list is either
+/// read completely or not at all.
+SpotsFile readSpots(List<int> bytes) {
+  final rows = _splitRows(_decode(bytes));
+  if (rows.isEmpty) throw const SpotsFileException('The file is empty.');
+
+  final columns = [for (final c in rows.first.cells) c.toLowerCase()];
+  _checkColumns(columns);
+
+  final spots = <Spot>[];
+  final names = <String>{};
+  final ids = <String>{};
+  var newIds = 0;
+
+  for (final row in rows.skip(1)) {
+    Never fail(String problem) =>
+        throw SpotsFileException('Line ${row.line}: $problem');
+
+    // Match each cell with the name of its column.
+    final values = <String, String>{};
+    for (final (i, cell) in row.cells.indexed) {
+      final column = i < columns.length ? columns[i] : '';
+      if (column.isNotEmpty) {
+        values[column] = cell;
+      } else if (cell.isNotEmpty) {
+        fail("'$cell' is in a column that has no name.");
+      }
+    }
+    String text(String column) => values[column] ?? '';
+
+    double? number(String column) {
+      if (text(column).isEmpty) return null;
+      final value = double.tryParse(text(column).replaceAll(',', '.'));
+      if (value == null || !value.isFinite) {
+        fail("$column is '${text(column)}', which is not a number.");
+      }
+      return value;
+    }
+
+    final name = text('name');
+    if (name.isEmpty) fail('the spot has no name.');
+    if (!names.add(name.toUpperCase())) fail('the name $name is used twice.');
+
+    final lat = number('lat');
+    final lon = number('lon');
+    if (lat == null || lon == null) fail('lat or lon is missing.');
+    if (lat <= 48.9 || lat >= 55 || lon <= 14 || lon >= 24.3) {
+      fail('this position is outside Poland. Are lat and lon swapped?');
+    }
+
+    final kindText = text('kind').toLowerCase();
+    final kind = kindText.isEmpty
+        ? Kind.flag
+        : Kind.values.asNameMap()[kindText];
+    if (kind == null) {
+      fail("unknown kind '$kindText'. Use flag, start, finish or bend.");
+    }
+
+    final statusText = text('status').toLowerCase();
+    final status = statusText.isEmpty
+        ? Status.planned
+        : Status.values.asNameMap()[statusText];
+    if (status == null) {
+      fail("unknown status '$statusText'. Use planned, hung or collected.");
+    }
+
+    var id = text('id');
+    if (id.isEmpty) {
+      id = newId();
+      newIds++;
+    }
+    if (!ids.add(id)) fail('the id $id is used twice.');
+
+    spots.add(
+      Spot(
+        id: id,
+        name: name,
+        code: text('code'),
+        kind: kind,
+        person: text('person'),
+        status: status,
+        lat: lat,
+        lon: lon,
+        note: text('note'),
+        hungLat: number('hung_lat'),
+        hungLon: number('hung_lon'),
+        accuracy: number('accuracy'),
+        hungAt: text('hung_at'),
+        extra: {
+          for (final MapEntry(:key, :value) in values.entries)
+            if (!spotColumns.contains(key)) key: value,
+        },
+      ),
+    );
+  }
+
+  if (spots.isEmpty) {
+    throw const SpotsFileException('There are no spots in this file.');
+  }
+  return (spots: spots, newIds: newIds);
+}
+
+/// Turns bytes into text. Dart removes the BOM for us.
+String _decode(List<int> bytes) {
+  try {
+    return utf8.decode(bytes);
+  } on FormatException {
+    throw const SpotsFileException(
+      'This is not a UTF-8 file. In Excel, save it as "CSV UTF-8".',
+    );
+  }
+}
+
+void _checkColumns(List<String> columns) {
+  final missing = [
+    for (final c in ['name', 'lat', 'lon'])
+      if (!columns.contains(c)) c,
+  ];
+  if (missing.isNotEmpty) {
+    throw SpotsFileException(
+      'The file has no column called ${missing.join(', ')}.',
+    );
+  }
+  final seen = <String>{};
+  for (final c in columns) {
+    if (c.isNotEmpty && !seen.add(c)) {
+      throw SpotsFileException('The file has two columns called $c.');
+    }
+  }
+}
+
+/// One row, and the line of the file where it starts.
+typedef _Row = ({int line, List<String> cells});
+
+/// Splits CSV text into rows and cells, and leaves out empty rows.
+///
+/// A cell in "quotes" may contain separators and new lines. Two quotes
+/// together inside it mean one real quote.
+List<_Row> _splitRows(String text) {
+  text = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+
+  // Polish Excel uses semicolons. The first line shows which one we have.
+  final head = text.split('\n').first;
+  final separator = ';'.allMatches(head).length > ','.allMatches(head).length
+      ? ';'
+      : ',';
+
+  final rows = <_Row>[];
+  var cells = <String>[];
+  var cell = StringBuffer();
+  var inQuotes = false;
+  var line = 1;
+  var rowLine = 1;
+
+  void endCell() {
+    cells.add(cell.toString().trim());
+    cell = StringBuffer();
+  }
+
+  void endRow() {
+    endCell();
+    if (cells.any((c) => c.isNotEmpty)) rows.add((line: rowLine, cells: cells));
+    cells = [];
+  }
+
+  for (var i = 0; i < text.length; i++) {
+    final char = text[i];
+    if (char == '\n') line++;
+
+    if (inQuotes) {
+      if (char != '"') {
+        cell.write(char);
+      } else if (i + 1 < text.length && text[i + 1] == '"') {
+        cell.write('"');
+        i++;
+      } else {
+        inQuotes = false;
+      }
+    } else if (char == '"' && cell.isEmpty) {
+      inQuotes = true;
+    } else if (char == separator) {
+      endCell();
+    } else if (char == '\n') {
+      endRow();
+      rowLine = line;
+    } else {
+      cell.write(char);
+    }
+  }
+  if (inQuotes) {
+    throw SpotsFileException('Line $rowLine: a quote (") is never closed.');
+  }
+  endRow();
+  return rows;
+}
