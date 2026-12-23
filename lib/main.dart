@@ -1,16 +1,28 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'list_screen.dart';
+import 'spot_store.dart';
+
 void main() {
-  runApp(const MainApp());
+  runApp(MainApp(store: SpotStore()));
 }
 
 class MainApp extends StatelessWidget {
-  const MainApp({super.key});
+  const MainApp({super.key, required this.store});
+
+  final SpotStore store;
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
-      home: Scaffold(body: Center(child: Text('Hello World!'))),
+    // The app is light or dark, like the rest of the phone.
+    return MaterialApp(
+      title: 'Lampion',
+      theme: ThemeData(colorSchemeSeed: Colors.orange),
+      darkTheme: ThemeData(
+        colorSchemeSeed: Colors.orange,
+        brightness: Brightness.dark,
+      ),
+      home: ListScreen(store: store),
     );
   }
 }
