@@ -1,0 +1,8 @@
+name,kind,lat,lon,note
+START,start,52.1015,19.5975,crossroads
+S1,flag,52.1012,19.6010,top of the knoll
+S2,flag,52.1009,19.6016,side of the knoll
+S3,flag,52.0995,19.5982,by the path
+S4,flag,52.0996,19.6030,bend in the path
+S5,flag,52.1007,19.5990,
+FINISH,finish,52.1003,19.6035,

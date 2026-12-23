@@ -1,0 +1,16 @@
+course,spot,role,near
+TZ,START,,
+TZ,S1,PK,
+TZ,S3,PK,
+TZ,S4,PK,
+TZ,S2,PS,S1
+TZ,FINISH,,
+TU,START,,
+TU,S2,PK,
+TU,S5,PK,
+TU,S1,PM,S2
+TU,FINISH,,
+TD,START,,
+TD,S5,PK,
+TD,S4,PK,
+TD,FINISH,,
