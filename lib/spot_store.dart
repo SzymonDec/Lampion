@@ -26,6 +26,9 @@ typedef SavedMap = ({EventMap map, File picture});
 /// Android can't read a row of more than 2 MB. Our photos are far smaller.
 const maxPhotoBytes = 1500000;
 
+/// The draft of a flag that is not in the list yet.
+const newFlagDraft = 'new';
+
 /// Keeps the list and the photos in a database on the phone. The map picture is
 /// a file next to it, because it is too large for the database.
 class SpotStore {
@@ -41,7 +44,7 @@ class SpotStore {
       .openDatabase(
         _path,
         options: OpenDatabaseOptions(
-          version: 4,
+          version: 5,
           // Wait until each change is really written, in case the battery dies.
           onConfigure: (db) => db.execute('PRAGMA synchronous = FULL'),
           onCreate: (db, _) async {
@@ -49,21 +52,28 @@ class SpotStore {
             await _createPhotos(db);
             await _addMap(db);
             await _addHistory(db);
+            await _addDrafts(db);
           },
-          // Version 1 had no photos, version 2 no map and version 3 no
-          // history. The list and the photos stay as they are.
+          // Version 1 had no photos, version 2 no map, version 3 no history
+          // and version 4 no drafts. The list and the photos stay as they are.
           onUpgrade: (db, old, _) async {
             if (old < 2) await _createPhotos(db);
             if (old < 3) await _addMap(db);
             if (old < 4) await _addHistory(db);
+            if (old < 5) await _addDrafts(db);
           },
         ),
       );
 
   /// Every saved spot, in the order of the file. Empty if there is no list.
+  /// Flags that were hidden with [hide] are left out.
   Future<List<Spot>> load() async {
     final db = await _database;
-    final rows = await db.query('spots', orderBy: 'position');
+    final rows = await db.query(
+      'spots',
+      where: 'hidden = 0',
+      orderBy: 'position',
+    );
     return [for (final row in rows) _fromRow(row)];
   }
 
@@ -86,10 +96,13 @@ class SpotStore {
   /// It reads the spot, changes it and saves it as one action, so nothing can
   /// come in between. What the spot was before goes to the history, and with
   /// [removePhoto] its photo too. Nothing is really erased.
+  ///
+  /// [removeDraft] is the draft that this change finishes.
   Future<void> update(
     String id,
     Spot Function(Spot spot) change, {
     bool removePhoto = false,
+    String? removeDraft,
   }) async {
     final db = await _database;
     await db.transaction((action) async {
@@ -101,11 +114,7 @@ class SpotStore {
       final before = _fromRow(rows.single);
       final after = change(before);
       if (!identical(after, before)) {
-        await action.insert('history', {
-          'spot_id': id,
-          'changed_at': timeWithOffset(DateTime.now()),
-          'before': jsonEncode(_toRow(before)),
-        });
+        await _writeHistory(action, before);
         await action.update(
           'spots',
           _toRow(after),
@@ -114,8 +123,76 @@ class SpotStore {
         );
       }
       if (removePhoto) await _movePhotoToHistory(action, id);
+      if (removeDraft != null) await _deleteDraft(action, removeDraft);
     });
   }
+
+  /// Adds a flag that [make] builds from its name, New-1, New-2 and so on.
+  /// The draft of this flag is finished, so it goes away in the same action.
+  Future<Spot> addNewFlag(Spot Function(String name) make) async {
+    final db = await _database;
+    return db.transaction((action) async {
+      // Hidden flags count too, so that a name is never used twice.
+      final rows = await action.query('spots', columns: ['name']);
+      final flag = make(
+        nextNewName([for (final row in rows) row['name'] as String]),
+      );
+      await action.insert('spots', _toRow(flag));
+      await _deleteDraft(action, newFlagDraft);
+      return flag;
+    });
+  }
+
+  /// Hides a flag that was added by mistake. It stays in the database.
+  Future<void> hide(String id) async {
+    final db = await _database;
+    await db.transaction((action) async {
+      final rows = await action.query(
+        'spots',
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      await _writeHistory(action, _fromRow(rows.single));
+      await action.update(
+        'spots',
+        {'hidden': 1},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    });
+  }
+
+  Future<void> _writeHistory(Transaction action, Spot before) =>
+      action.insert('history', {
+        'spot_id': before.id,
+        'changed_at': timeWithOffset(DateTime.now()),
+        'before': jsonEncode(_toRow(before)),
+      });
+
+  /// What the user typed but didn't save yet, or null. [key] is the id of a
+  /// flag, or [newFlagDraft].
+  Future<Map<String, Object?>?> loadDraft(String key) async {
+    final db = await _database;
+    final rows = await db.query('drafts', where: 'key = ?', whereArgs: [key]);
+    if (rows.isEmpty) return null;
+    return (jsonDecode(rows.single['contents'] as String) as Map).cast();
+  }
+
+  /// Saves a draft instead of the older one. Null removes it.
+  Future<void> saveDraft(String key, Map<String, Object?>? contents) async {
+    final db = await _database;
+    await db.transaction((action) async {
+      await _deleteDraft(action, key);
+      if (contents == null) return;
+      await action.insert('drafts', {
+        'key': key,
+        'contents': jsonEncode(contents),
+      });
+    });
+  }
+
+  Future<void> _deleteDraft(Transaction action, String key) =>
+      action.delete('drafts', where: 'key = ?', whereArgs: [key]);
 
   /// What a spot was before each change, the oldest first.
   Future<List<Spot>> history(String id) async {
@@ -282,6 +359,17 @@ Future<void> _addHistory(Database db) async {
       changed_at TEXT NOT NULL,
       jpeg BLOB NOT NULL
     )''');
+}
+
+/// New in version 5: text that is not finished yet, and flags that are hidden
+/// because they were added by mistake.
+Future<void> _addDrafts(Database db) async {
+  await db.execute(
+    'ALTER TABLE spots ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0',
+  );
+  await db.execute(
+    'CREATE TABLE drafts (key TEXT PRIMARY KEY, contents TEXT NOT NULL)',
+  );
 }
 
 Map<String, Object?> _toRow(Spot spot) => {

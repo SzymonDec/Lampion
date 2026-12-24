@@ -75,9 +75,15 @@ class FlagRow extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Text(flag.name, style: bold),
+                      Text(flag.label, style: bold),
                       const SizedBox(width: 16),
-                      Expanded(child: Text(flag.code, style: bold)),
+                      // A new flag shows its code instead of its name.
+                      Expanded(
+                        child: Text(
+                          flag.label == flag.code ? '' : flag.code,
+                          style: bold,
+                        ),
+                      ),
                       Flexible(child: Text(flag.person, style: normal)),
                     ],
                   ),

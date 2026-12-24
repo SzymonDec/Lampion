@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lampion/event_map.dart';
+import 'package:lampion/new_flag.dart';
 import 'package:lampion/spot.dart';
 import 'package:lampion/spot_store.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -43,6 +44,9 @@ const map = EventMap(
   x: [50, 100000, -20000.5, 3],
   y: [40, -10000, -200000, 4],
 );
+
+Spot makeNew(String name) =>
+    Spot(id: newId(), name: name, code: 'XY', lat: 52.1, lon: 19.6);
 
 /// Every value of a spot, so that two spots can be compared.
 List<Object?> values(Spot s) => [
@@ -215,13 +219,29 @@ void main() {
         'CREATE TABLE map (details TEXT NOT NULL, picture TEXT NOT NULL)',
       );
     }
+    if (version >= 4) {
+      await db.execute('''
+        CREATE TABLE history (
+          number INTEGER PRIMARY KEY,
+          spot_id TEXT NOT NULL,
+          changed_at TEXT NOT NULL,
+          before TEXT NOT NULL
+        )''');
+      await db.execute('''
+        CREATE TABLE old_photos (
+          number INTEGER PRIMARY KEY,
+          spot_id TEXT NOT NULL,
+          changed_at TEXT NOT NULL,
+          jpeg BLOB NOT NULL
+        )''');
+    }
     await db.setVersion(version);
     await db.close();
     store = openStore();
   }
 
-  for (final version in [1, 2, 3]) {
-    test('keeps what step $version of the app saved', () async {
+  for (final version in [1, 2, 3, 4]) {
+    test('keeps what version $version of the database had', () async {
       await store.load();
       await saveWithOldApp(version: version);
 
@@ -250,8 +270,93 @@ void main() {
       expect(await store.loadMap(), isNotNull);
       await store.update(expected.id, (s) => s.withCode('EF'));
       expect((await store.history(expected.id)).single.code, 'CD');
+      expect((await store.addNewFlag(makeNew)).name, 'New-1');
+      await store.saveDraft('new', {'code': 'A'});
+      expect(await store.load(), hasLength(2));
     });
   }
+
+  test('adds new flags at the end, and finishes the draft', () async {
+    await store.saveNewList([start, hungFlag]);
+    await store.saveDraft(newFlagDraft, {'code': 'A'});
+    await store.saveDraft(hungFlag.id, {'code': 'B'});
+    final first = await store.addNewFlag(makeNew);
+    await store.addNewFlag(makeNew);
+    await store.close();
+
+    store = openStore();
+    final spots = await store.load();
+    expect(spots.map((s) => s.name), ['START', 'S1', 'New-1', 'New-2']);
+    expect(values(spots[2]), values(first));
+    expect(await store.loadDraft(newFlagDraft), isNull);
+    expect(await store.loadDraft(hungFlag.id), {'code': 'B'});
+  });
+
+  test('keeps the draft if the new flag could not be saved', () async {
+    await store.saveNewList([start]);
+    await store.saveDraft(newFlagDraft, {'code': 'A'});
+    await expectLater(
+      // An id that is there already.
+      store.addNewFlag((name) => start),
+      throwsA(isA<DatabaseException>()),
+    );
+    expect(await store.loadDraft(newFlagDraft), {'code': 'A'});
+    expect(await store.load(), hasLength(1));
+  });
+
+  test('hides a flag but keeps it, and does not use its name again', () async {
+    await store.saveNewList([start]);
+    final flag = await store.addNewFlag(makeNew);
+    await store.hide(flag.id);
+    await store.close();
+
+    store = openStore();
+    expect((await store.load()).map((s) => s.name), ['START']);
+    expect(values((await store.history(flag.id)).single), values(flag));
+    expect((await store.addNewFlag(makeNew)).name, 'New-2');
+  });
+
+  test('keeps a draft after a restart, until it is removed', () async {
+    final draft = FlagDraft(
+      code: 'Ż1',
+      note: 'ditch',
+      cross: (lat: 52, lon: 19.6),
+      placed: true,
+      at: DateTime(2027, 1, 15, 7, 10, 5),
+      fix: const Fix(lat: 52.1, lon: 19.7, accuracy: 5),
+    );
+    await store.saveDraft(newFlagDraft, {'code': 'older'});
+    await store.saveDraft(newFlagDraft, draft.toJson());
+    await store.close();
+
+    store = openStore();
+    final read = FlagDraft.fromJson((await store.loadDraft(newFlagDraft))!);
+    expect((read.code, read.note, read.placed), ('Ż1', 'ditch', true));
+    expect((read.cross, read.at), (draft.cross, draft.at));
+    expect((read.fix!.lat, read.fix!.accuracy), (52.1, 5));
+    await store.saveDraft(newFlagDraft, null);
+    expect(await store.loadDraft(newFlagDraft), isNull);
+  });
+
+  test('a change can finish a draft in the same action', () async {
+    await store.saveNewList([hungFlag]);
+    await store.saveDraft(newFlagDraft, {'code': 'A'});
+    await expectLater(
+      store.update(
+        hungFlag.id,
+        (s) => throw Exception('stopped'),
+        removeDraft: newFlagDraft,
+      ),
+      throwsException,
+    );
+    expect(await store.loadDraft(newFlagDraft), isNotNull);
+    await store.update(
+      hungFlag.id,
+      (s) => s.withCode('CD'),
+      removeDraft: newFlagDraft,
+    );
+    expect(await store.loadDraft(newFlagDraft), isNull);
+  });
 
   test('keeps what a spot was before each change', () async {
     await store.saveNewList([start, hungFlag]);

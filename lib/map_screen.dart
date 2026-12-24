@@ -11,7 +11,10 @@ import 'flag_screen.dart';
 import 'gps.dart';
 import 'list_screen.dart';
 import 'map_view.dart';
+import 'move_screen.dart';
 import 'my_position.dart';
+import 'new_flag.dart';
+import 'new_flag_screen.dart';
 import 'spot.dart';
 import 'spot_store.dart';
 import 'spots_csv.dart';
@@ -67,6 +70,9 @@ class _MapScreenState extends State<MapScreen> {
   final _mapView = GlobalKey<MapViewState>();
   String? _chosenId;
 
+  /// True while a flag is being added, so a second tap does nothing.
+  bool _adding = false;
+
   /// How many screens are on top of the map. GPS rests until they are closed.
   int _screensAbove = 0;
 
@@ -97,6 +103,7 @@ class _MapScreenState extends State<MapScreen> {
     setState(() => _loading = false);
     unawaited(_watchMe(ask: true));
     await _saveLostPhoto();
+    await _goOnWithNewFlag();
   }
 
   /// Shows what is in the database, so every flag on the screen is saved.
@@ -141,11 +148,30 @@ class _MapScreenState extends State<MapScreen> {
         return;
       }
       await widget.store.savePhoto(id, photo);
-      final name = _spots.value.firstWhere((s) => s.id == id).name;
+      final name = _spots.value.firstWhere((s) => s.id == id).label;
       await _showMessage(Texts.photoSaved, Texts.photoSavedText(name));
     } catch (e) {
       debugPrint('Could not save the lost photo: $e');
       await _showMessage(Texts.photoNotSaved, '$e');
+    }
+  }
+
+  /// If the app closed while the user was adding a flag, they go on there.
+  Future<void> _goOnWithNewFlag() async {
+    final draft = await _loadNewFlagDraft();
+    if (draft == null) return;
+    // The map must be drawn first, because the new screen starts from it.
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted && _canAdd && _screensAbove == 0) await _addFlag(draft);
+  }
+
+  Future<FlagDraft?> _loadNewFlagDraft() async {
+    try {
+      final draft = await widget.store.loadDraft(newFlagDraft);
+      return draft == null ? null : FlagDraft.fromJson(draft);
+    } catch (e) {
+      debugPrint('Could not read the draft: $e');
+      return null;
     }
   }
 
@@ -223,29 +249,161 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   /// Opens a screen on top of the map. GPS rests, or works for that screen.
-  Future<void> _push(Widget screen) async {
+  Future<T?> _push<T>(Widget screen) async {
     _screensAbove++;
     _me.stop();
-    await Navigator.push(
-      context,
-      MaterialPageRoute<void>(builder: (_) => screen),
-    );
+    final result = await _pushWithGps<T>(screen);
     _screensAbove--;
     if (mounted) await _watchMe(ask: false);
+    return result;
+  }
+
+  /// Opens a screen that uses the same GPS as the map. So it knows at once
+  /// where the user is.
+  Future<T?> _pushWithGps<T>(Widget screen) {
+    // An old "Undo" must not be there when more has changed.
+    ScaffoldMessenger.of(context).clearSnackBars();
+    return Navigator.push(
+      context,
+      MaterialPageRoute<T>(builder: (_) => screen),
+    );
   }
 
   Future<void> _openList() =>
       _push(ListScreen(spots: _spots, onTap: _onTapInList));
 
   Future<void> _openFlag(Spot flag) async {
-    await _push(
+    final move = await _push<bool>(
       FlagScreen(
         flag: flag,
         store: widget.store,
         gps: widget.gps,
         camera: widget.camera,
+        canMove: _map != null,
       ),
     );
+    await _loadSpots();
+    if ((move ?? false) && mounted) await _moveFlag(flag.id);
+  }
+
+  // ---------- Moving a flag and adding a new one ----------
+
+  bool get _canAdd => _map != null && _flags.isNotEmpty;
+
+  /// The part of the map that the user is looking at.
+  MapMiddle? get _middle => _mapView.currentState?.middle;
+
+  Future<void> _moveFlag(String id) async {
+    // The list may be open. The user wants to see the flag on the map later.
+    Navigator.popUntil(context, (screen) => screen.isFirst);
+    final map = _map;
+    final middle = _middle;
+    if (map == null || middle == null) return;
+    final flag = _spots.value.firstWhere((s) => s.id == id);
+    final onMap = map.map.contains(flag.place.lat, flag.place.lon);
+    final moved = await _pushWithGps<bool>(
+      MoveScreen(
+        flag: flag,
+        others: [
+          for (final f in _flags)
+            if (f.id != id) f,
+        ],
+        store: widget.store,
+        map: map,
+        me: _me,
+        start: (place: onMap ? flag.place : middle.place, zoom: middle.zoom),
+      ),
+    );
+    if (!(moved ?? false)) return;
+    await _loadSpots();
+    if (!mounted) return;
+    final now = _spots.value.firstWhere((s) => s.id == id);
+    final metres = metresBetween(
+      flag.place.lat,
+      flag.place.lon,
+      now.place.lat,
+      now.place.lon,
+    );
+    _showChanged(
+      now,
+      Texts.moved(now.label, metres),
+      undo: () => widget.store.update(id, (_) => flag),
+    );
+  }
+
+  Future<void> _newFlag() async {
+    if (_opening) return;
+    final draft = await _loadNewFlagDraft();
+    if (mounted) await _addFlag(draft);
+  }
+
+  Future<void> _addFlag(FlagDraft? draft) async {
+    final map = _map;
+    final middle = _middle;
+    if (_adding || map == null || middle == null) return;
+    _adding = true;
+    final saved = await _pushWithGps<SavedFlag>(
+      NewFlagScreen(
+        flags: _flags,
+        store: widget.store,
+        map: map,
+        me: _me,
+        start: middle,
+        draft: draft,
+      ),
+    );
+    _adding = false;
+    if (saved == null) return;
+    await _loadSpots();
+    if (!mounted) return;
+    final (:flag, :before) = saved;
+    _showChanged(
+      flag,
+      Texts.savedCode(flag.code),
+      undo: () => before == null
+          ? widget.store.hide(flag.id)
+          : widget.store.update(flag.id, (_) => before),
+    );
+  }
+
+  /// Shows a flag that just changed, with "Undo" for 10 seconds.
+  void _showChanged(
+    Spot flag,
+    String text, {
+    required Future<void> Function() undo,
+  }) {
+    setState(() => _chosenId = flag.id);
+    _mapView.currentState?.centre(flag.place.lat, flag.place.lon);
+    final messenger = ScaffoldMessenger.of(context)..clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 10),
+        content: Row(
+          children: [
+            Expanded(child: Text(text, style: const TextStyle(fontSize: 22))),
+            FilledButton(
+              onPressed: () {
+                messenger.clearSnackBars();
+                _undo(undo);
+              },
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(112, 60),
+                textStyle: const TextStyle(fontSize: 22),
+              ),
+              child: const Text(Texts.undo),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _undo(Future<void> Function() undo) async {
+    try {
+      await undo();
+    } catch (e) {
+      await _showMessage(Texts.notUndone, '$e');
+    }
     await _loadSpots();
   }
 
@@ -257,8 +415,9 @@ class _MapScreenState extends State<MapScreen> {
     if (map == null) {
       _openFlag(flag);
     } else if (!map.contains(lat, lon)) {
-      _showShortly(Texts.flagOutside(flag.name));
+      // The message comes second, because opening a screen clears them.
       _openFlag(flag);
+      _showShortly(Texts.flagOutside(flag.label));
     } else {
       Navigator.pop(context);
       setState(() => _chosenId = flag.id);
@@ -296,11 +455,7 @@ class _MapScreenState extends State<MapScreen> {
     if (mounted) await showMessage(context, title, text);
   }
 
-  void _showShortly(String text) => ScaffoldMessenger.of(context)
-    ..clearSnackBars()
-    ..showSnackBar(
-      SnackBar(content: Text(text, style: const TextStyle(fontSize: 20))),
-    );
+  void _showShortly(String text) => showShortly(context, text);
 
   // ---------- What is on the screen ----------
 
@@ -342,6 +497,19 @@ class _MapScreenState extends State<MapScreen> {
                 ],
               ),
       ),
+      floatingActionButton: ready && _canAdd
+          ? SizedBox(
+              height: 72,
+              child: FloatingActionButton.extended(
+                onPressed: _newFlag,
+                icon: const Icon(Icons.add, size: 32),
+                label: const Text(
+                  Texts.newFlag,
+                  style: TextStyle(fontSize: 24),
+                ),
+              ),
+            )
+          : null,
       // Short messages appear above this bar, not on top of the buttons.
       bottomNavigationBar: ready ? SafeArea(child: _buttons()) : null,
     );

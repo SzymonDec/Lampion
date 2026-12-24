@@ -13,6 +13,8 @@ import 'package:lampion/spot_store.dart';
 class FakeStore implements SpotStore {
   List<Spot> saved = [];
   Map<String, Uint8List> photos = {};
+  Map<String, Map<String, Object?>> drafts = {};
+  List<Spot> hidden = [];
   String? started;
   SavedMap? map;
   bool mapFails = false;
@@ -39,10 +41,45 @@ class FakeStore implements SpotStore {
     String id,
     Spot Function(Spot spot) change, {
     bool removePhoto = false,
+    String? removeDraft,
   }) async {
     _save();
     saved = [for (final s in saved) s.id == id ? change(s) : s];
     if (removePhoto) photos.remove(id);
+    drafts.remove(removeDraft);
+  }
+
+  @override
+  Future<Spot> addNewFlag(Spot Function(String name) make) async {
+    _save();
+    final flag = make(nextNewName([...saved, ...hidden].map((s) => s.name)));
+    saved = [...saved, flag];
+    drafts.remove(newFlagDraft);
+    return flag;
+  }
+
+  @override
+  Future<void> hide(String id) async {
+    _save();
+    hidden.add(saved.firstWhere((s) => s.id == id));
+    saved = [
+      for (final s in saved)
+        if (s.id != id) s,
+    ];
+  }
+
+  @override
+  Future<Map<String, Object?>?> loadDraft(String key) async => drafts[key];
+
+  @override
+  Future<void> saveDraft(String key, Map<String, Object?>? contents) async {
+    _save();
+    if (contents == null) {
+      drafts.remove(key);
+    } else {
+      // Written and read as text, as the real database does.
+      drafts[key] = (jsonDecode(jsonEncode(contents)) as Map).cast();
+    }
   }
 
   @override
