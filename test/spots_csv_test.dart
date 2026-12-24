@@ -82,6 +82,20 @@ void main() {
     expect(spot.extra, {'colour': 'red'});
   });
 
+  test('reads where a flag was moved to', () {
+    final spots = read(
+      'name,lat,lon,moved_lat,moved_lon\n'
+      'S1,52.1,19.6,52.2,19.7\nS2,52.1,19.6,,',
+    ).spots;
+    expect(spots[0].place, (lat: 52.2, lon: 19.7));
+    expect((spots[0].lat, spots[0].lon), (52.1, 19.6));
+    expect(spots[1].place, (lat: 52.1, lon: 19.6));
+    expectProblem(
+      'name,lat,lon,moved_lat,moved_lon\nS1,52.1,19.6,52.2,',
+      'only one of moved_lat and moved_lon',
+    );
+  });
+
   test('keeps ids, and makes the missing ones', () {
     final file = read(
       'id,name,lat,lon\ns0123456789a,S1,52.1,19.6\n,S2,52.1,19.7',

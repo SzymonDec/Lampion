@@ -5,9 +5,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'camera.dart';
 import 'dialogs.dart';
+import 'event_map.dart';
 import 'gps.dart';
 import 'spot.dart';
 import 'spot_store.dart';
+import 'texts.dart';
 
 /// A position is good enough when it is this exact, in metres. Until then we
 /// keep measuring, and the user should stay by the flag.
@@ -326,11 +328,29 @@ class _FlagScreenState extends State<FlagScreen> {
                 padding: const EdgeInsets.only(bottom: 16),
                 child: Text(_flag.note, style: const TextStyle(fontSize: 20)),
               ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Text(_statusText(), style: const TextStyle(fontSize: 20)),
+            ),
             ...typing ? _typingParts() : _hungParts(),
           ],
         ),
       ),
     );
+  }
+
+  /// For example "Not hung yet, 120 m from you".
+  String _statusText() {
+    final fix = _fix;
+    final (:lat, :lon) = _flag.place;
+    return [
+      switch (_flag.status) {
+        Status.planned => Texts.planned,
+        Status.hung => Texts.isHung,
+        Status.collected => Texts.collected,
+      },
+      if (fix != null) Texts.away(metresBetween(fix.lat, fix.lon, lat, lon)),
+    ].join(', ');
   }
 
   List<Widget> _typingParts() => [
@@ -396,15 +416,15 @@ class _FlagScreenState extends State<FlagScreen> {
         const SizedBox(height: 16),
         if (_gpsProblem == null)
           const Text(
-            'Measuring the position. Stay by the flag, or go back to the '
-            'list if you don\'t want to wait.',
+            'Measuring the position. Stay by the flag, or go back if '
+            'you don\'t want to wait.',
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
           ),
         ..._gpsParts(),
       ],
       const SizedBox(height: 24),
       _BigButton(
-        text: 'Back to list',
+        text: Texts.back,
         onPressed: () => Navigator.maybePop(context),
       ),
       const SizedBox(height: 16),

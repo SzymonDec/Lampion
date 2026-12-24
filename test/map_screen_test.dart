@@ -1,0 +1,454 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lampion/event_map.dart';
+import 'package:lampion/gps.dart';
+import 'package:lampion/map_screen.dart';
+import 'package:lampion/map_view.dart';
+import 'package:lampion/spot.dart';
+import 'package:lampion/spots_csv.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fakes.dart';
+
+// All places here are made up.
+final listFile = File('examples/spots.csv').readAsBytesSync();
+final mapFile = File('examples/phone-map.json').readAsBytesSync();
+const savedFlag = Spot(id: 's0123456789a', name: 'S9', lat: 52.1, lon: 19.6);
+
+void main() {
+  late FakeStore store;
+  late FakeGps gps;
+  late List<Uint8List> files;
+
+  setUp(() {
+    store = FakeStore();
+    gps = FakeGps();
+    files = [];
+  });
+
+  Future<void> showScreen(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MapScreen(
+          store: store,
+          gps: gps,
+          camera: FakeCamera(),
+          pickFiles: () async => files,
+          readMapFile: (bytes) async => readMap(bytes),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester tester, String text) async {
+    await tester.tap(find.text(text));
+    await tester.pumpAndSettle();
+  }
+
+  /// Shows the empty app and opens [newFiles].
+  Future<void> openFiles(WidgetTester tester, List<List<int>> newFiles) async {
+    files = [for (final f in newFiles) Uint8List.fromList(f)];
+    await showScreen(tester);
+    await tap(tester, 'Open map and list');
+  }
+
+  /// Shows the app with the example list and map already saved.
+  Future<void> showExample(WidgetTester tester) async {
+    store
+      ..saved = readSpots(listFile).spots
+      ..map = (map: exampleMap.map, picture: File('none.jpg'));
+    await showScreen(tester);
+  }
+
+  Finder mark(String id) =>
+      find.byWidgetPredicate((w) => w is FlagMark && w.flag.id == id);
+  String idOf(String name) => store.saved.firstWhere((s) => s.name == name).id;
+
+  /// Where the middle of the circle of a flag is, in the map view.
+  Offset placeOf(WidgetTester tester, String name) {
+    final box = tester.getRect(mark(idOf(name)));
+    return Offset(box.left + FlagMark.size / 2, box.center.dy);
+  }
+
+  Offset middle(WidgetTester tester) => tester.getCenter(find.byType(MapView));
+
+  MePainter mePainter(WidgetTester tester) => tester
+      .widgetList<CustomPaint>(find.byType(CustomPaint))
+      .map((w) => w.painter)
+      .whereType<MePainter>()
+      .single;
+
+  group('opening files', () {
+    testWidgets('opens the list and the map together', (tester) async {
+      await openFiles(tester, [listFile, mapFile]);
+      expect(store.saved, hasLength(7));
+      expect(store.map, isNotNull);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Hung: 0 of 5'), findsOneWidget);
+      for (final name in ['S1', 'S2', 'S3', 'S4', 'S5']) {
+        expect(find.text(name), findsOneWidget);
+      }
+      expect(find.text('START'), findsNothing);
+      expect(find.text('Find me'), findsOneWidget);
+    });
+
+    testWidgets('opens the list first and the map later', (tester) async {
+      await openFiles(tester, [listFile]);
+      expect(find.textContaining('no map yet'), findsOneWidget);
+      files = [Uint8List.fromList(mapFile)];
+      await tap(tester, 'Open map');
+      expect(find.byType(FlagMark), findsNWidgets(5));
+    });
+
+    testWidgets('opens the map first and the list later', (tester) async {
+      await openFiles(tester, [mapFile]);
+      expect(find.byType(MapView), findsOneWidget);
+      files = [Uint8List.fromList(listFile)];
+      await tap(tester, 'Open list');
+      expect(find.byType(FlagMark), findsNWidgets(5));
+    });
+
+    testWidgets('opens the good file when the other one is bad', (
+      tester,
+    ) async {
+      await openFiles(tester, [utf8.encode('{"name": 1}'), listFile]);
+      expect(find.textContaining('not a map'), findsOneWidget);
+      await tap(tester, 'OK');
+      expect(find.text('Hung: 0 of 5'), findsOneWidget);
+    });
+
+    testWidgets('a new map replaces the old one, the flags stay', (
+      tester,
+    ) async {
+      await showExample(tester);
+      final before = store.saved;
+      files = [Uint8List.fromList(mapFile)];
+      await tester.tap(find.byType(PopupMenuButton<void>));
+      await tester.pumpAndSettle();
+      await tap(tester, 'Open map and list');
+      expect(store.map!.picture.path, 'example-map.jpg');
+      expect(store.saved, same(before));
+      expect(find.byType(FlagMark), findsNWidgets(5));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('never replaces a saved list', (tester) async {
+      await showExample(tester);
+      files = [utf8.encode('name,lat,lon\nX1,52.1,19.6')];
+      await tester.tap(find.byType(PopupMenuButton<void>));
+      await tester.pumpAndSettle();
+      await tap(tester, 'Open map and list');
+      expect(find.text('There is already a list'), findsOneWidget);
+      expect(store.saved, hasLength(7));
+    });
+
+    testWidgets('asks if it is the right map when no flag is on it', (
+      tester,
+    ) async {
+      await openFiles(tester, [
+        utf8.encode('id,name,lat,lon\ns0123456789a,S1,50.1,20.6'),
+        mapFile,
+      ]);
+      expect(find.text('Is this the right map?'), findsOneWidget);
+    });
+
+    testWidgets('says when it made new ids', (tester) async {
+      await openFiles(tester, [utf8.encode('name,lat,lon\nS1,52.1,19.6')]);
+      expect(find.text('New ids'), findsOneWidget);
+    });
+
+    testWidgets('explains a bad file and lets me try again', (tester) async {
+      await openFiles(tester, [utf8.encode('name,lat,lon\nS1,x,19.6')]);
+      expect(find.textContaining("Line 2: lat is 'x'"), findsOneWidget);
+      await tap(tester, 'OK');
+      expect(find.text('Open map and list'), findsOneWidget);
+    });
+
+    testWidgets('does nothing when no file is chosen', (tester) async {
+      await openFiles(tester, []);
+      expect(find.text('Open map and list'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('shows nothing that could not be saved', (tester) async {
+      store.saveFails = true;
+      await openFiles(tester, [listFile, mapFile]);
+      for (var i = 0; i < 2; i++) {
+        expect(find.textContaining('phone is full'), findsOneWidget);
+        await tap(tester, 'OK');
+      }
+      expect(find.byType(FlagMark), findsNothing);
+      expect(find.byType(MapView), findsNothing);
+    });
+  });
+
+  group('what is saved', () {
+    testWidgets('offers no new list if the old one is unreadable', (
+      tester,
+    ) async {
+      store.loadFails = true;
+      await showScreen(tester);
+      expect(find.textContaining('could not be read'), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
+    });
+
+    testWidgets('keeps the flags usable if the map is unreadable', (
+      tester,
+    ) async {
+      store
+        ..saved = [savedFlag]
+        ..mapFails = true;
+      await showScreen(tester);
+      expect(find.textContaining('Your flags are safe'), findsOneWidget);
+      await tap(tester, 'List');
+      await tap(tester, 'S9');
+      expect(find.text('Code on the flag'), findsOneWidget);
+    });
+  });
+
+  group('flags on the map', () {
+    testWidgets('stand at their places on the picture', (tester) async {
+      await showExample(tester);
+      // At first the whole map fits on the screen, with the middle of the
+      // picture in the middle.
+      final view = tester.getRect(find.byType(MapView));
+      final zoom = view.width / 1514;
+      for (final (name, x, y) in [('S1', 837, 180), ('S3', 435, 672)]) {
+        final expected = view.center + Offset(x - 757, y - 446.5) * zoom;
+        expect(
+          (placeOf(tester, name) - expected).distance,
+          lessThan(1),
+          reason: name,
+        );
+      }
+    });
+
+    testWidgets('move with the map but keep their size', (tester) async {
+      await showExample(tester);
+      final before = placeOf(tester, 'S1');
+      final size = tester.getSize(mark(idOf('S1')));
+      await tester.timedDragFrom(
+        middle(tester) + const Offset(0, 200),
+        const Offset(60, -40),
+        const Duration(seconds: 1),
+      );
+      await tester.pumpAndSettle();
+      final moved = placeOf(tester, 'S1') - before;
+      expect(moved.dx, greaterThan(30));
+      expect(moved.dy, lessThan(-15));
+
+      // Two fingers move apart: the map becomes larger.
+      final gap = (placeOf(tester, 'S1') - placeOf(tester, 'S3')).distance;
+      final one = await tester.startGesture(middle(tester));
+      final two = await tester.startGesture(
+        middle(tester) + const Offset(50, 0),
+      );
+      for (var i = 0; i < 10; i++) {
+        await one.moveBy(const Offset(-10, 0));
+        await two.moveBy(const Offset(10, 0));
+        await tester.pump();
+      }
+      await one.up();
+      await two.up();
+      await tester.pumpAndSettle();
+      expect(
+        (placeOf(tester, 'S1') - placeOf(tester, 'S3')).distance,
+        greaterThan(gap * 1.5),
+      );
+      expect(tester.getSize(mark(idOf('S1'))), size);
+    });
+
+    testWidgets('show where a flag was moved to', (tester) async {
+      store
+        ..saved = [
+          const Spot(
+            id: 'sa',
+            name: 'A1',
+            lat: 52.1012,
+            lon: 19.6010,
+            movedLat: 52.1003,
+            movedLon: 19.6010,
+          ),
+          const Spot(id: 'sb', name: 'B1', lat: 52.1003, lon: 19.6010),
+        ]
+        ..map = (map: exampleMap.map, picture: File('none.jpg'));
+      await showScreen(tester);
+      expect(placeOf(tester, 'A1'), placeOf(tester, 'B1'));
+    });
+
+    testWidgets('open with a tap, and change at once when hung', (
+      tester,
+    ) async {
+      await showExample(tester);
+      await tester.tapAt(placeOf(tester, 'S3'));
+      await tester.pumpAndSettle();
+      expect(find.text('by the path'), findsOneWidget);
+      expect(find.text('Not hung yet'), findsOneWidget);
+      gps.measure(52.0995, 19.5992, 5);
+      await tester.pumpAndSettle();
+      expect(find.text('Not hung yet, 68 m from you'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'ab');
+      await tap(tester, 'Hung');
+      await tap(tester, 'Back');
+      expect(find.text('Hung: 1 of 5'), findsOneWidget);
+      final s3 = mark(idOf('S3'));
+      expect(
+        find.descendant(of: s3, matching: find.text('AB')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: s3, matching: find.byIcon(Icons.check)),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.check), findsOneWidget);
+    });
+
+    testWidgets('ask which one when two are close together', (tester) async {
+      store
+        ..saved = [
+          for (final (i, lat) in [52.1000, 52.1001, 52.1015].indexed)
+            Spot(id: 's$i', name: 'S$i', lat: lat, lon: 19.6, note: 'note $i'),
+        ]
+        ..map = (map: exampleMap.map, picture: File('none.jpg'));
+      await showScreen(tester);
+      await tester.tapAt(placeOf(tester, 'S1'));
+      await tester.pumpAndSettle();
+      expect(find.text('Which flag?'), findsOneWidget);
+      expect(find.text('note 0'), findsOneWidget);
+      expect(find.text('note 2'), findsNothing);
+      await tester.tap(find.text('note 1'));
+      await tester.pumpAndSettle();
+      expect(find.text('Code on the flag'), findsOneWidget);
+      expect(find.text('note 1'), findsOneWidget);
+    });
+
+    testWidgets('do nothing when I tap beside them', (tester) async {
+      await showExample(tester);
+      await tester.tapAt(placeOf(tester, 'S3') - const Offset(40, 0));
+      await tester.pumpAndSettle();
+      expect(find.byType(MapView), findsOneWidget);
+    });
+
+    testWidgets('come to the middle after a tap in the list', (tester) async {
+      await showExample(tester);
+      await tap(tester, 'List');
+      expect(find.text('top of the knoll'), findsOneWidget);
+      await tap(tester, 'S3');
+      expect((placeOf(tester, 'S3') - middle(tester)).distance, lessThan(1));
+      expect(tester.widget<FlagMark>(mark(idOf('S3'))).chosen, isTrue);
+    });
+
+    testWidgets('open from the list if they are outside the map', (
+      tester,
+    ) async {
+      store
+        ..saved = [
+          savedFlag,
+          const Spot(id: 'sfar', name: 'FAR', lat: 52.3, lon: 19.6),
+        ]
+        ..map = (map: exampleMap.map, picture: File('none.jpg'));
+      await showScreen(tester);
+      await tap(tester, 'List');
+      await tap(tester, 'FAR');
+      expect(find.text('Code on the flag'), findsOneWidget);
+      expect(find.text('FAR is outside this map.'), findsOneWidget);
+    });
+  });
+
+  group('where I am', () {
+    testWidgets('shows a dot that follows me', (tester) async {
+      await showExample(tester);
+      expect(find.text('Looking for your position...'), findsOneWidget);
+      expect(mePainter(tester).dot, isNull);
+
+      gps.measure(52.1012, 19.6010, 6);
+      await tester.pumpAndSettle();
+      expect(find.text('Your position: ±6 m'), findsOneWidget);
+      // I stand at S1.
+      final corner = tester.getTopLeft(find.byType(MapView));
+      final s1 = placeOf(tester, 'S1') - corner;
+      expect((mePainter(tester).dot! - s1).distance, lessThan(1));
+
+      gps.measure(52.0995, 19.5982, 6);
+      await tester.pumpAndSettle();
+      final s3 = placeOf(tester, 'S3') - corner;
+      expect((mePainter(tester).dot! - s3).distance, lessThan(1));
+
+      // An old position must not look like a new one.
+      await tester.pump(const Duration(seconds: 11));
+      expect(mePainter(tester).dot, isNull);
+      expect(find.text('Looking for your position...'), findsOneWidget);
+    });
+
+    testWidgets('"Find me" moves the map once and does not hold it', (
+      tester,
+    ) async {
+      await showExample(tester);
+      await tester.tap(find.text('Find me'));
+      await tester.pump();
+      expect(find.text('Looking for your position...'), findsNWidgets(2));
+
+      gps.measure(52.1012, 19.6010, 6);
+      await tester.pumpAndSettle();
+      expect(
+        (placeOf(tester, 'S1') - middle(tester)).distance,
+        greaterThan(20),
+      );
+      await tap(tester, 'Find me');
+      expect((placeOf(tester, 'S1') - middle(tester)).distance, lessThan(1));
+
+      final before = placeOf(tester, 'S1');
+      gps.measure(52.1010, 19.6015, 6);
+      await tester.pumpAndSettle();
+      expect(placeOf(tester, 'S1'), before);
+    });
+
+    testWidgets('says that I am outside the map', (tester) async {
+      await showExample(tester);
+      final before = placeOf(tester, 'S1');
+      gps.measure(52.3, 19.6, 6);
+      await tester.pumpAndSettle();
+      expect(find.text('You are outside this map.'), findsOneWidget);
+      await tap(tester, 'Find me');
+      expect(placeOf(tester, 'S1'), before);
+    });
+
+    testWidgets('works without GPS, and helps to turn it on', (tester) async {
+      gps.problem = GpsProblem.off;
+      await showExample(tester);
+      expect(find.text('GPS is off.'), findsOneWidget);
+      expect(find.byType(FlagMark), findsNWidgets(5));
+      await tap(tester, 'Settings');
+      expect(gps.openedSettings, GpsProblem.off);
+
+      gps.problem = null;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      expect(gps.isMeasuring, isFalse, reason: 'saves the battery');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('Looking for your position...'), findsOneWidget);
+      expect(gps.isMeasuring, isTrue);
+    });
+
+    testWidgets('GPS rests while the list is open', (tester) async {
+      await showExample(tester);
+      expect(gps.isMeasuring, isTrue);
+      await tap(tester, 'List');
+      expect(gps.isMeasuring, isFalse);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(gps.isMeasuring, isTrue);
+    });
+  });
+}

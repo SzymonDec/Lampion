@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:sqflite/sqflite.dart';
 
+import 'event_map.dart';
 import 'spot.dart';
 
 /// There is already a saved list, and it must not be replaced.
@@ -18,10 +20,14 @@ class PhotoTooLargeException implements Exception {
   String toString() => 'The photo is too large.';
 }
 
+/// The saved map, and the file with its picture.
+typedef SavedMap = ({EventMap map, File picture});
+
 /// Android can't read a row of more than 2 MB. Our photos are far smaller.
 const maxPhotoBytes = 1500000;
 
-/// Keeps the list and the photos in a database on the phone.
+/// Keeps the list and the photos in a database on the phone. The map picture is
+/// a file next to it, because it is too large for the database.
 class SpotStore {
   /// Tests give their own [factory] and [path], to use a database on the
   /// laptop.
@@ -35,15 +41,20 @@ class SpotStore {
       .openDatabase(
         _path,
         options: OpenDatabaseOptions(
-          version: 2,
+          version: 3,
           // Wait until each change is really written, in case the battery dies.
           onConfigure: (db) => db.execute('PRAGMA synchronous = FULL'),
           onCreate: (db, _) async {
             await _createSpots(db);
             await _createPhotos(db);
+            await _addMap(db);
           },
-          // Version 1 had no photos. Its list stays as it is.
-          onUpgrade: (db, _, _) => _createPhotos(db),
+          // Version 1 had no photos, and version 2 had no map. The list and
+          // the photos stay as they are.
+          onUpgrade: (db, old, _) async {
+            if (old < 2) await _createPhotos(db);
+            if (old < 3) await _addMap(db);
+          },
         ),
       );
 
@@ -143,6 +154,49 @@ class SpotStore {
     await (await _database).delete('photo_started');
   }
 
+  /// The saved map, or null if there is none.
+  Future<SavedMap?> loadMap() async {
+    final db = await _database;
+    final rows = await db.query('map');
+    if (rows.isEmpty) return null;
+    final details = jsonDecode(rows.single['details'] as String) as Map;
+    final picture = _nextToDatabase(db, rows.single['picture'] as String);
+    if (!await picture.exists()) {
+      throw FileSystemException('The map picture is gone', picture.path);
+    }
+    return (map: EventMap.fromJson(details.cast()), picture: picture);
+  }
+
+  /// Saves a map instead of the old one. The flags don't change.
+  ///
+  /// The new picture is written completely before we switch to it. If the
+  /// phone stops halfway, the old map is still there.
+  Future<void> saveMap(EventMap map, Uint8List jpeg) async {
+    final db = await _database;
+    final name = 'map-${DateTime.now().microsecondsSinceEpoch}.jpg';
+    await _nextToDatabase(db, name).writeAsBytes(jpeg, flush: true);
+    await db.transaction((action) async {
+      await action.delete('map');
+      await action.insert('map', {'details': jsonEncode(map), 'picture': name});
+    });
+    await _deleteOldPictures(db, keep: name);
+  }
+
+  Future<void> _deleteOldPictures(Database db, {required String keep}) async {
+    try {
+      await for (final file in File(db.path).parent.list()) {
+        final name = file.uri.pathSegments.last;
+        final isPicture = RegExp(r'^map-\d+\.jpg$').hasMatch(name);
+        if (file is File && isPicture && name != keep) await file.delete();
+      }
+    } on FileSystemException {
+      // The new map is saved. We try again when the next map is opened.
+    }
+  }
+
+  File _nextToDatabase(Database db, String name) =>
+      File('${File(db.path).parent.path}/$name');
+
   Future<void> close() async => (await _database).close();
 }
 
@@ -172,6 +226,15 @@ Future<void> _createPhotos(Database db) async {
   await db.execute('CREATE TABLE photo_started (spot_id TEXT NOT NULL)');
 }
 
+/// New in version 3: the map, and the place where the user moved a flag.
+Future<void> _addMap(Database db) async {
+  await db.execute('ALTER TABLE spots ADD COLUMN moved_lat REAL');
+  await db.execute('ALTER TABLE spots ADD COLUMN moved_lon REAL');
+  await db.execute(
+    'CREATE TABLE map (details TEXT NOT NULL, picture TEXT NOT NULL)',
+  );
+}
+
 Map<String, Object?> _toRow(Spot spot) => {
   'id': spot.id,
   'name': spot.name,
@@ -186,6 +249,8 @@ Map<String, Object?> _toRow(Spot spot) => {
   'hung_lon': spot.hungLon,
   'accuracy': spot.accuracy,
   'hung_at': spot.hungAt,
+  'moved_lat': spot.movedLat,
+  'moved_lon': spot.movedLon,
   'extra': jsonEncode(spot.extra),
 };
 
@@ -203,5 +268,7 @@ Spot _fromRow(Map<String, Object?> row) => Spot(
   hungLon: row['hung_lon'] as double?,
   accuracy: row['accuracy'] as double?,
   hungAt: row['hung_at'] as String,
+  movedLat: row['moved_lat'] as double?,
+  movedLon: row['moved_lon'] as double?,
   extra: Map<String, String>.from(jsonDecode(row['extra'] as String) as Map),
 );

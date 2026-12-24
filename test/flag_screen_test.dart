@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lampion/gps.dart';
-import 'package:lampion/list_screen.dart';
+import 'package:lampion/map_screen.dart';
 import 'package:lampion/spot.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -26,9 +26,11 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        home: ListScreen(store: store, gps: gps, camera: camera),
+        home: MapScreen(store: store, gps: gps, camera: camera),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('List'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(name));
     await tester.pumpAndSettle();
@@ -63,7 +65,7 @@ void main() {
     expect(DateTime.now().difference(DateTime.parse(s.hungAt)).inMinutes, 0);
     expect(find.textContaining('Stay by the flag'), findsNothing);
 
-    await tap(tester, 'Back to list');
+    await tap(tester, 'Back');
     expect(find.text('Hung: 1 of 2'), findsOneWidget);
     expect(find.text('AB'), findsOneWidget);
     // Positions after leaving must not change the flag.
@@ -146,7 +148,7 @@ void main() {
     expect(store.saved.first.status, Status.hung);
     await tap(tester, 'Open settings');
     expect(gps.openedSettings, GpsProblem.off);
-    await tap(tester, 'Back to list');
+    await tap(tester, 'Back');
     expect(find.text('No position'), findsOneWidget);
   });
 
@@ -227,7 +229,7 @@ void main() {
     camera.lost = onePixel;
     await tester.pumpWidget(
       MaterialApp(
-        home: ListScreen(store: store, gps: gps, camera: camera),
+        home: MapScreen(store: store, gps: gps, camera: camera),
       ),
     );
     await tester.pumpAndSettle();

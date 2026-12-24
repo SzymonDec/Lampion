@@ -22,6 +22,8 @@ class Spot {
     this.hungLon,
     this.accuracy,
     this.hungAt = '',
+    this.movedLat,
+    this.movedLon,
     this.extra = const {},
   });
 
@@ -49,6 +51,16 @@ class Spot {
   final double? hungLon;
   final double? accuracy;
   final String hungAt;
+
+  /// Where the user put the flag on the phone's map. Null if it was not moved.
+  final double? movedLat;
+  final double? movedLon;
+
+  /// Where to show the flag: the place it was moved to, or the planned place.
+  ({double lat, double lon}) get place => switch ((movedLat, movedLon)) {
+    (final lat?, final lon?) => (lat: lat, lon: lon),
+    _ => (lat: lat, lon: lon),
+  };
 
   /// Columns that Lampion doesn't know, kept so that nothing is lost.
   final Map<String, String> extra;
@@ -121,6 +133,8 @@ class Spot {
     hungLon: hungLon,
     accuracy: accuracy,
     hungAt: hungAt,
+    movedLat: movedLat,
+    movedLon: movedLon,
     extra: extra,
   );
 }

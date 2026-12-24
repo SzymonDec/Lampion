@@ -17,6 +17,8 @@ const spotColumns = [
   'hung_lon',
   'accuracy',
   'hung_at',
+  'moved_lat',
+  'moved_lon',
 ];
 
 /// Something is wrong with the file. The message is written for the user.
@@ -84,6 +86,12 @@ SpotsFile readSpots(List<int> bytes) {
       fail('this position is outside Poland. Are lat and lon swapped?');
     }
 
+    final movedLat = number('moved_lat');
+    final movedLon = number('moved_lon');
+    if ((movedLat == null) != (movedLon == null)) {
+      fail('only one of moved_lat and moved_lon is filled in.');
+    }
+
     final kindText = text('kind').toLowerCase();
     final kind = kindText.isEmpty
         ? Kind.flag
@@ -122,6 +130,8 @@ SpotsFile readSpots(List<int> bytes) {
         hungLon: number('hung_lon'),
         accuracy: number('accuracy'),
         hungAt: text('hung_at'),
+        movedLat: movedLat,
+        movedLon: movedLon,
         extra: {
           for (final MapEntry(:key, :value) in values.entries)
             if (!spotColumns.contains(key)) key: value,
