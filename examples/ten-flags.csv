@@ -1,0 +1,11 @@
+id,name,kind,person,lat,lon,note
+s7c1e04b9a21,T1,flag,Ania,52.1012,19.6010,top of the knoll
+s7c1e04b9a22,T2,flag,Ania,52.1009,19.6016,side of the knoll
+s7c1e04b9a23,T3,flag,Ania,52.0995,19.5982,by the path
+s7c1e04b9a24,T4,flag,Ania,52.0996,19.6030,bend in the path
+s7c1e04b9a25,T5,flag,Ania,52.1007,19.5990,ditch
+s7c1e04b9a26,T6,flag,Bartek,52.1001,19.6005,small pit
+s7c1e04b9a27,T7,flag,Bartek,52.1014,19.6024,edge of the clearing
+s7c1e04b9a28,T8,flag,Bartek,52.0991,19.6012,fallen tree
+s7c1e04b9a29,T9,flag,Bartek,52.1004,19.6040,stream crossing
+s7c1e04b9a2a,T10,flag,Bartek,52.0988,19.5996,large stone

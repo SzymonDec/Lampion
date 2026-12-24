@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lampion/spot.dart';
@@ -81,5 +82,80 @@ void main() {
       throwsA(isA<DatabaseException>()),
     );
     expect(await store.load(), isEmpty);
+  });
+
+  test('hangs ten flags, and keeps them after a restart each time', () async {
+    await store.saveNewList([
+      for (var n = 0; n < 10; n++)
+        Spot(id: 's$n', name: 'S$n', lat: 52.1, lon: 19.6),
+    ]);
+    for (var n = 0; n < 10; n++) {
+      await store.update(
+        's$n',
+        (s) => s.hang(
+          code: 'A$n',
+          at: DateTime(2027, 1, 10),
+          fix: Fix(lat: 52.2, lon: 19.7, accuracy: n + 1),
+        ),
+      );
+      await store.close();
+      store = openStore();
+      final hung = (await store.load()).where((s) => s.status == Status.hung);
+      expect(hung.map((s) => s.code), [for (var i = 0; i <= n; i++) 'A$i']);
+    }
+  });
+
+  test('says when the flag to change does not exist', () async {
+    await store.saveNewList([start]);
+    await expectLater(
+      store.update('nobody', (s) => s.withCode('AB')),
+      throwsStateError,
+    );
+  });
+
+  test('keeps a photo, and replaces it with a new one', () async {
+    await store.saveNewList([start]);
+    await store.startPhoto(start.id);
+    await store.savePhoto(start.id, Uint8List.fromList([1, 2]));
+    await store.savePhoto(start.id, Uint8List.fromList([3]));
+    await store.close();
+    store = openStore();
+    expect(await store.loadPhoto(start.id), [3]);
+    expect(await store.startedPhoto(), isNull);
+
+    await store.update(start.id, (s) => s.notHung(), deletePhoto: true);
+    expect(await store.loadPhoto(start.id), isNull);
+  });
+
+  test('remembers after a restart which photo was started', () async {
+    await store.startPhoto('s1');
+    await store.close();
+    store = openStore();
+    expect(await store.startedPhoto(), 's1');
+    await store.cancelPhoto();
+    expect(await store.startedPhoto(), isNull);
+  });
+
+  test('refuses a photo it could not give back', () async {
+    await expectLater(
+      store.savePhoto('s1', Uint8List(maxPhotoBytes + 1)),
+      throwsA(isA<PhotoTooLargeException>()),
+    );
+  });
+
+  test('keeps a list that was saved by step 1 of the app', () async {
+    await store.saveNewList([start, hungFlag]);
+    await store.close();
+    // Make the database look like it did before there were photos.
+    final db = await databaseFactoryFfi.openDatabase('${folder.path}/test.db');
+    await db.execute('DROP TABLE photos');
+    await db.execute('DROP TABLE photo_started');
+    await db.setVersion(1);
+    await db.close();
+
+    store = openStore();
+    expect((await store.load()).map(values), [values(start), values(hungFlag)]);
+    await store.savePhoto(start.id, Uint8List.fromList([1]));
+    expect(await store.loadPhoto(start.id), [1]);
   });
 }

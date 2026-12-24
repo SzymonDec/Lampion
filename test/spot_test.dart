@@ -1,0 +1,69 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lampion/spot.dart';
+
+// All places here are made up.
+const planned = Spot(
+  id: 's00000000001',
+  name: 'S1',
+  lat: 52.1,
+  lon: 19.6,
+  person: 'Kasia',
+  note: 'ditch',
+  extra: {'colour': 'red'},
+);
+const near = Fix(lat: 52.2, lon: 19.7, accuracy: 20);
+final at = DateTime(2027, 1, 10, 6, 30, 5, 123);
+
+void main() {
+  test('hanging saves the code, time and position', () {
+    final hung = planned.hang(code: ' ab ', at: at, fix: near);
+    expect(hung.code, 'AB');
+    expect(hung.status, Status.hung);
+    expect(hung.hungAt, '2027-01-10T06:30:05');
+    expect((hung.hungLat, hung.hungLon, hung.accuracy), (52.2, 19.7, 20));
+  });
+
+  test('hanging never changes the planned place or the rest', () {
+    final hung = planned
+        .hang(code: 'AB', at: at, fix: near)
+        .withCode('CD')
+        .withBetterPosition(const Fix(lat: 52.3, lon: 19.8, accuracy: 3));
+    for (final s in [hung, hung.notHung()]) {
+      expect((s.id, s.name, s.lat, s.lon), ('s00000000001', 'S1', 52.1, 19.6));
+      expect((s.person, s.note), ('Kasia', 'ditch'));
+      expect(s.extra, {'colour': 'red'});
+    }
+  });
+
+  test('uses only a better position, and only for a flag that hangs', () {
+    const better = Fix(lat: 52.3, lon: 19.8, accuracy: 5);
+    const worse = Fix(lat: 52.4, lon: 19.9, accuracy: 60);
+    final hung = planned.hang(code: 'AB', at: at, fix: near);
+
+    expect(hung.withBetterPosition(better).hungLat, 52.3);
+    expect(hung.withBetterPosition(worse).hungLat, 52.2);
+    expect(
+      planned.hang(code: 'AB', at: at).withBetterPosition(worse).hungLat,
+      52.4,
+    );
+    expect(planned.withBetterPosition(better).hungLat, isNull);
+  });
+
+  test('correcting the code keeps the time and position', () {
+    final s = planned.hang(code: 'AB', at: at, fix: near).withCode('ac');
+    expect((s.code, s.hungAt, s.hungLat), ('AC', '2027-01-10T06:30:05', 52.2));
+  });
+
+  test('a flag that is not hung after all is planned again', () {
+    final s = planned.hang(code: 'AB', at: at, fix: near).notHung();
+    expect((s.status, s.code, s.hungAt), (Status.planned, '', ''));
+    expect((s.hungLat, s.hungLon, s.accuracy), (null, null, null));
+  });
+
+  test('finds a repeated code, but not on the flag itself', () {
+    final spots = [planned.hang(code: 'AB', at: at)];
+    expect(spotWithCode(spots, 'ab', exceptId: 'other')?.name, 'S1');
+    expect(spotWithCode(spots, 'AB', exceptId: planned.id), isNull);
+    expect(spotWithCode(spots, 'AC', exceptId: 'other'), isNull);
+  });
+}

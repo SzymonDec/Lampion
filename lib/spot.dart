@@ -52,6 +52,98 @@ class Spot {
 
   /// Columns that Lampion doesn't know, kept so that nothing is lost.
   final Map<String, String> extra;
+
+  /// This flag, now hanging. Without a [fix] it has no position yet.
+  Spot hang({required String code, required DateTime at, Fix? fix}) => _with(
+    code: cleanCode(code),
+    status: Status.hung,
+    hungAt: at.toIso8601String().substring(0, 19), // no parts of a second
+    hungLat: fix?.lat,
+    hungLon: fix?.lon,
+    accuracy: fix?.accuracy,
+  );
+
+  /// The same flag with its code corrected. The time and position stay.
+  Spot withCode(String code) => _with(
+    code: cleanCode(code),
+    status: status,
+    hungAt: hungAt,
+    hungLat: hungLat,
+    hungLon: hungLon,
+    accuracy: accuracy,
+  );
+
+  /// Uses [fix] if the flag hangs and has no position, or a less exact one.
+  Spot withBetterPosition(Fix fix) {
+    final old = accuracy;
+    final better = hungLat == null || (old != null && fix.accuracy < old);
+    if (status == Status.planned || !better) return this;
+    return _with(
+      code: code,
+      status: status,
+      hungAt: hungAt,
+      hungLat: fix.lat,
+      hungLon: fix.lon,
+      accuracy: fix.accuracy,
+    );
+  }
+
+  /// Back to planned, for when "Hung" was a mistake.
+  Spot notHung() => _with(
+    code: '',
+    status: Status.planned,
+    hungAt: '',
+    hungLat: null,
+    hungLon: null,
+    accuracy: null,
+  );
+
+  /// A copy with new values for what happens in the forest. The id and the
+  /// planned place are not in this list, so they can't change by accident.
+  Spot _with({
+    required String code,
+    required Status status,
+    required String hungAt,
+    required double? hungLat,
+    required double? hungLon,
+    required double? accuracy,
+  }) => Spot(
+    id: id,
+    name: name,
+    lat: lat,
+    lon: lon,
+    code: code,
+    kind: kind,
+    person: person,
+    status: status,
+    note: note,
+    hungLat: hungLat,
+    hungLon: hungLon,
+    accuracy: accuracy,
+    hungAt: hungAt,
+    extra: extra,
+  );
+}
+
+/// One GPS measurement. [accuracy] is in metres, and smaller is better.
+class Fix {
+  const Fix({required this.lat, required this.lon, required this.accuracy});
+
+  final double lat;
+  final double lon;
+  final double accuracy;
+}
+
+/// Codes are saved in capitals, so that ab and AB count as the same.
+String cleanCode(String code) => code.trim().toUpperCase();
+
+/// Another spot that already has this [code], or null.
+Spot? spotWithCode(List<Spot> spots, String code, {required String exceptId}) {
+  final wanted = cleanCode(code);
+  for (final spot in spots) {
+    if (spot.id != exceptId && cleanCode(spot.code) == wanted) return spot;
+  }
+  return null;
 }
 
 final _random = Random.secure();

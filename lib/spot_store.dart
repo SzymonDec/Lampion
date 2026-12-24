@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:sqflite/sqflite.dart';
 
@@ -9,7 +10,18 @@ class ListExistsException implements Exception {
   const ListExistsException();
 }
 
-/// Keeps the list in a database on the phone.
+/// The photo is too large for the database to give it back.
+class PhotoTooLargeException implements Exception {
+  const PhotoTooLargeException();
+
+  @override
+  String toString() => 'The photo is too large.';
+}
+
+/// Android can't read a row of more than 2 MB. Our photos are far smaller.
+const maxPhotoBytes = 1500000;
+
+/// Keeps the list and the photos in a database on the phone.
 class SpotStore {
   /// Tests give their own [factory] and [path], to use a database on the
   /// laptop.
@@ -23,27 +35,15 @@ class SpotStore {
       .openDatabase(
         _path,
         options: OpenDatabaseOptions(
-          version: 1,
+          version: 2,
           // Wait until each change is really written, in case the battery dies.
           onConfigure: (db) => db.execute('PRAGMA synchronous = FULL'),
-          onCreate: (db, _) => db.execute('''
-            CREATE TABLE spots (
-              position INTEGER PRIMARY KEY,
-              id TEXT NOT NULL UNIQUE,
-              name TEXT NOT NULL,
-              code TEXT NOT NULL,
-              kind TEXT NOT NULL,
-              person TEXT NOT NULL,
-              status TEXT NOT NULL,
-              lat REAL NOT NULL,
-              lon REAL NOT NULL,
-              note TEXT NOT NULL,
-              hung_lat REAL,
-              hung_lon REAL,
-              accuracy REAL,
-              hung_at TEXT NOT NULL,
-              extra TEXT NOT NULL
-            )'''),
+          onCreate: (db, _) async {
+            await _createSpots(db);
+            await _createPhotos(db);
+          },
+          // Version 1 had no photos. Its list stays as it is.
+          onUpgrade: (db, _, _) => _createPhotos(db),
         ),
       );
 
@@ -68,7 +68,108 @@ class SpotStore {
     });
   }
 
+  /// Changes one spot, for example `update(id, (s) => s.withCode('AB'))`.
+  ///
+  /// It reads the spot, changes it and saves it as one action, so nothing can
+  /// come in between.
+  Future<void> update(
+    String id,
+    Spot Function(Spot spot) change, {
+    bool deletePhoto = false,
+  }) async {
+    final db = await _database;
+    await db.transaction((action) async {
+      final rows = await action.query(
+        'spots',
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      final spot = change(_fromRow(rows.single));
+      await action.update(
+        'spots',
+        _toRow(spot),
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      if (deletePhoto) {
+        await action.delete('photos', where: 'spot_id = ?', whereArgs: [id]);
+      }
+    });
+  }
+
+  /// The photo of a spot, or null.
+  Future<Uint8List?> loadPhoto(String id) async {
+    final db = await _database;
+    final rows = await db.query(
+      'photos',
+      columns: ['jpeg'],
+      where: 'spot_id = ?',
+      whereArgs: [id],
+    );
+    return rows.isEmpty ? null : rows.single['jpeg'] as Uint8List;
+  }
+
+  /// Saves the photo of a spot, instead of an older one.
+  Future<void> savePhoto(String id, Uint8List jpeg) async {
+    if (jpeg.length > maxPhotoBytes) throw const PhotoTooLargeException();
+    final db = await _database;
+    await db.transaction((action) async {
+      await action.insert('photos', {
+        'spot_id': id,
+        'jpeg': jpeg,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      await action.delete('photo_started');
+    });
+  }
+
+  /// Remembers which spot the camera was opened for. Android may close
+  /// Lampion while the camera is open, and then we still know it afterwards.
+  Future<void> startPhoto(String id) async {
+    final db = await _database;
+    await db.transaction((action) async {
+      await action.delete('photo_started');
+      await action.insert('photo_started', {'spot_id': id});
+    });
+  }
+
+  /// The spot from [startPhoto], if its photo was never saved or cancelled.
+  Future<String?> startedPhoto() async {
+    final db = await _database;
+    final rows = await db.query('photo_started');
+    return rows.isEmpty ? null : rows.first['spot_id'] as String;
+  }
+
+  Future<void> cancelPhoto() async {
+    await (await _database).delete('photo_started');
+  }
+
   Future<void> close() async => (await _database).close();
+}
+
+Future<void> _createSpots(Database db) => db.execute('''
+  CREATE TABLE spots (
+    position INTEGER PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    code TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    person TEXT NOT NULL,
+    status TEXT NOT NULL,
+    lat REAL NOT NULL,
+    lon REAL NOT NULL,
+    note TEXT NOT NULL,
+    hung_lat REAL,
+    hung_lon REAL,
+    accuracy REAL,
+    hung_at TEXT NOT NULL,
+    extra TEXT NOT NULL
+  )''');
+
+Future<void> _createPhotos(Database db) async {
+  await db.execute(
+    'CREATE TABLE photos (spot_id TEXT PRIMARY KEY, jpeg BLOB NOT NULL)',
+  );
+  await db.execute('CREATE TABLE photo_started (spot_id TEXT NOT NULL)');
 }
 
 Map<String, Object?> _toRow(Spot spot) => {
