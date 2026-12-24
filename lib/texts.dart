@@ -14,14 +14,38 @@ abstract final class Texts {
   static const opening = 'Opening...';
   static const fileProblem = 'This file has a problem';
   static const notSaved = 'The file could not be opened and saved';
-  static const listExists = 'There is already a list';
-  static const listNotChanged = 'The saved list was not changed.';
+  static const twoEvents =
+      'This list has flags from two events. Nothing was changed.';
+  static const otherEvent = 'Another event';
+  static const otherEventText =
+      'This list belongs to another event, so that event is open now. The one '
+      'before it is still on the phone: tap the menu, then "Events".';
+  static const updated = 'The list is updated';
+  static String updatedText(
+    int added,
+    List<Spot> removed,
+    List<Spot> movedByBoth,
+  ) => [
+    'New: $added. Everything you hung is still here.',
+    if (removed.isNotEmpty) 'Not in the plan any more: ${_names(removed)}.',
+    if (movedByBoth.isNotEmpty)
+      'You moved ${_names(movedByBoth)}, but the plan has a new place too. '
+          'Your place is kept. To use the plan, open the flag and tap '
+          '"$backToPlan".',
+  ].join('\n\n');
+  static String _names(List<Spot> spots) =>
+      spots.map((s) => s.label).join(', ');
   static const newIds = 'New ids';
   static String newIdsText(int n) =>
       '$n spots had no id, so this phone made new ones. If several phones '
       'will use this list, add the ids on the laptop first.';
   static const wrongMap = 'Is this the right map?';
   static const wrongMapText = 'None of your flags are on it.';
+  static const mapNotOpened =
+      'None of your flags are on this map, so it was not opened. Open the map '
+      'of another event together with its list.';
+  static const mapWaits =
+      'The map was not opened, because the list has a problem.';
 
   // Problems with the map file
   static const notALampionMap = 'This is not a map made by Lampion.';
@@ -38,6 +62,34 @@ abstract final class Texts {
   static const mapNotRead =
       'The saved map could not be read. Your flags are safe. '
       'Open the map file again.';
+
+  // Sending the list
+  static const send = 'Send the list';
+  static const fileName = 'Name of the file';
+  static const fileNameHelp =
+      'End it with your name. Every phone needs a different one.';
+  static const share = 'Share';
+  static const saveOnPhone = 'Save on this phone';
+  static const flagsFile = 'flags';
+  static String sent(String name) => 'Sent: $name';
+  static const notSent = 'The list was NOT sent';
+
+  // Events
+  static const events = 'Events';
+  static const noName = 'Event without a map';
+  static const open = 'Open now';
+  static const changesNotSent = 'Not sent yet';
+  static const delete = 'Delete';
+  static String deleteTitle(String name) => 'Delete $name?';
+  static const deleteText =
+      'Its flags, map and photos are deleted from this phone. Photos are only '
+      'here, because the list you send has no photos.';
+  static const reallyDelete = 'Your work is not sent!';
+  static String reallyDeleteText(String hung) =>
+      '$hung. Nobody else has your last changes. If you delete this event, '
+      'they are lost forever.';
+  static const deleteForever = 'Delete forever';
+  static const notDeleted = 'NOT deleted';
 
   // The map
   static String hung(int hung, int all) => 'Hung: $hung of $all';

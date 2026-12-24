@@ -101,6 +101,9 @@ class Spot {
   /// The planned place itself stays as it was.
   Spot movedTo(Place? place) => _with(moved: (place: place));
 
+  /// The same flag with another temporary name.
+  Spot renamed(String name) => _with(name: name);
+
   /// Adds [text] after the note that is already there.
   Spot withMoreNote(String text) {
     final more = text.trim();
@@ -114,6 +117,7 @@ class Spot {
   /// [hung] and [moved] are records, because their parts may be null, and that
   /// is not the same as "leave it as it is".
   Spot _with({
+    String? name,
     String? code,
     Status? status,
     String? note,
@@ -121,7 +125,7 @@ class Spot {
     ({Place? place})? moved,
   }) => Spot(
     id: id,
-    name: name,
+    name: name ?? this.name,
     lat: lat,
     lon: lon,
     code: code ?? this.code,

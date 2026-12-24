@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -6,6 +7,7 @@ import 'package:lampion/event_map.dart';
 import 'package:lampion/new_flag.dart';
 import 'package:lampion/spot.dart';
 import 'package:lampion/spot_store.dart';
+import 'package:lampion/spots_csv.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 // All places here are made up.
@@ -77,7 +79,7 @@ void main() {
   });
 
   test('keeps every value, and the order, after a restart', () async {
-    await store.saveNewList([start, hungFlag]);
+    await store.saveList([start, hungFlag]);
     await store.close();
     store = openStore();
 
@@ -85,26 +87,17 @@ void main() {
     expect(spots.map(values), [values(start), values(hungFlag)]);
   });
 
-  test('does not replace a saved list', () async {
-    await store.saveNewList([start]);
-    await expectLater(
-      store.saveNewList([hungFlag]),
-      throwsA(isA<ListExistsException>()),
-    );
-    expect((await store.load()).single.name, 'START');
-  });
-
   test('saves nothing if one spot fails', () async {
     // The same id twice makes the second spot fail.
     await expectLater(
-      store.saveNewList([start, start]),
+      store.saveList([start, start]),
       throwsA(isA<DatabaseException>()),
     );
     expect(await store.load(), isEmpty);
   });
 
   test('hangs ten flags, and keeps them after a restart each time', () async {
-    await store.saveNewList([
+    await store.saveList([
       for (var n = 0; n < 10; n++)
         Spot(id: 's$n', name: 'S$n', lat: 52.1, lon: 19.6),
     ]);
@@ -125,7 +118,7 @@ void main() {
   });
 
   test('says when the flag to change does not exist', () async {
-    await store.saveNewList([start]);
+    await store.saveList([start]);
     await expectLater(
       store.update('nobody', (s) => s.withCode('AB')),
       throwsStateError,
@@ -133,7 +126,7 @@ void main() {
   });
 
   test('keeps a photo, and replaces it with a new one', () async {
-    await store.saveNewList([start]);
+    await store.saveList([start]);
     await store.startPhoto(start.id);
     await store.savePhoto(start.id, Uint8List.fromList([1, 2]));
     await store.savePhoto(start.id, Uint8List.fromList([3]));
@@ -235,12 +228,26 @@ void main() {
           jpeg BLOB NOT NULL
         )''');
     }
+    if (version >= 5) {
+      await db.execute(
+        'ALTER TABLE spots ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0',
+      );
+      await db.execute(
+        'CREATE TABLE drafts (key TEXT PRIMARY KEY, contents TEXT NOT NULL)',
+      );
+      await db.insert('drafts', {'key': 'new', 'contents': '{"code":"ZZ"}'});
+      await db.insert('map', {
+        'details': jsonEncode(map),
+        'picture': 'map-1.jpg',
+      });
+      File('${folder.path}/map-1.jpg').writeAsBytesSync([9]);
+    }
     await db.setVersion(version);
     await db.close();
     store = openStore();
   }
 
-  for (final version in [1, 2, 3, 4]) {
+  for (final version in [1, 2, 3, 4, 5]) {
     test('keeps what version $version of the database had', () async {
       await store.load();
       await saveWithOldApp(version: version);
@@ -263,8 +270,16 @@ void main() {
       expect((await store.load()).map(values), [values(expected)]);
       expect(await store.loadPhoto(expected.id), version >= 2 ? [7, 8] : null);
 
+      if (version >= 5) {
+        expect((await store.loadMap())!.picture.readAsBytesSync(), [9]);
+        expect(await store.loadDraft(newFlagDraft), {'code': 'ZZ'});
+      } else {
+        expect(await store.loadMap(), isNull);
+      }
+      // Nobody knows if it was ever sent, so it must not be deleted easily.
+      expect((await store.events()).single.isSent, isFalse);
+
       // The new parts work too.
-      expect(await store.loadMap(), isNull);
       await store.savePhoto(expected.id, Uint8List.fromList([1]));
       await store.saveMap(map, Uint8List.fromList([1]));
       expect(await store.loadMap(), isNotNull);
@@ -277,7 +292,7 @@ void main() {
   }
 
   test('adds new flags at the end, and finishes the draft', () async {
-    await store.saveNewList([start, hungFlag]);
+    await store.saveList([start, hungFlag]);
     await store.saveDraft(newFlagDraft, {'code': 'A'});
     await store.saveDraft(hungFlag.id, {'code': 'B'});
     final first = await store.addNewFlag(makeNew);
@@ -293,7 +308,7 @@ void main() {
   });
 
   test('keeps the draft if the new flag could not be saved', () async {
-    await store.saveNewList([start]);
+    await store.saveList([start]);
     await store.saveDraft(newFlagDraft, {'code': 'A'});
     await expectLater(
       // An id that is there already.
@@ -305,7 +320,7 @@ void main() {
   });
 
   test('hides a flag but keeps it, and does not use its name again', () async {
-    await store.saveNewList([start]);
+    await store.saveList([start]);
     final flag = await store.addNewFlag(makeNew);
     await store.hide(flag.id);
     await store.close();
@@ -339,7 +354,7 @@ void main() {
   });
 
   test('a change can finish a draft in the same action', () async {
-    await store.saveNewList([hungFlag]);
+    await store.saveList([hungFlag]);
     await store.saveDraft(newFlagDraft, {'code': 'A'});
     await expectLater(
       store.update(
@@ -359,7 +374,7 @@ void main() {
   });
 
   test('keeps what a spot was before each change', () async {
-    await store.saveNewList([start, hungFlag]);
+    await store.saveList([start, hungFlag]);
     await store.update(hungFlag.id, (s) => s.withCode('CD'));
     await store.update(hungFlag.id, (s) => s.notHung());
     // Nothing changes, so nothing is written.
@@ -375,7 +390,7 @@ void main() {
   });
 
   test('writes neither the change nor the history if one fails', () async {
-    await store.saveNewList([start, hungFlag]);
+    await store.saveList([start, hungFlag]);
     await expectLater(
       store.update(hungFlag.id, (s) => throw Exception('stopped')),
       throwsException,
@@ -385,7 +400,7 @@ void main() {
   });
 
   test('keeps old photos', () async {
-    await store.saveNewList([start, hungFlag]);
+    await store.saveList([start, hungFlag]);
     for (final n in [1, 2]) {
       await store.savePhoto(hungFlag.id, Uint8List.fromList([n]));
     }
@@ -410,7 +425,7 @@ void main() {
 
   test('keeps the map after a restart', () async {
     expect(await store.loadMap(), isNull);
-    await store.saveNewList([start, hungFlag]);
+    await store.saveList([start, hungFlag]);
     await store.saveMap(map, Uint8List.fromList([1, 2, 3]));
     await store.close();
 
@@ -421,7 +436,7 @@ void main() {
   });
 
   test('a new map replaces the old one, and the flags stay', () async {
-    await store.saveNewList([start, hungFlag]);
+    await store.saveList([start, hungFlag]);
     await store.saveMap(map, Uint8List.fromList([1]));
     await store.saveMap(map, Uint8List.fromList([2]));
 
@@ -436,5 +451,126 @@ void main() {
     await expectLater(store.loadMap(), throwsA(isA<FileSystemException>()));
     await store.saveMap(map, Uint8List.fromList([2]));
     expect(await store.loadMap(), isNotNull);
+  });
+
+  group('events', () {
+    // Another event, with a flag that has the same name and code.
+    const other = Spot(id: 'sother', name: 'S1', lat: 53.1, lon: 20.6);
+
+    Future<List<String>> ids() async => [
+      for (final spot in await store.load()) spot.id,
+    ];
+
+    test('a list without common ids is a new event, nothing mixes', () async {
+      await store.saveList([start, hungFlag]);
+      await store.saveMap(map, Uint8List.fromList([1]));
+      await store.saveDraft(newFlagDraft, {'code': 'A'});
+      final first = (await store.events()).single;
+
+      expect((await store.saveList([other])).another, isTrue);
+      expect(await ids(), ['sother']);
+      expect(await store.loadMap(), isNull);
+      expect(await store.loadDraft(newFlagDraft), isNull);
+      await store.saveMap(map, Uint8List.fromList([2]));
+      await store.saveDraft(newFlagDraft, {'code': 'B'});
+      expect((await store.addNewFlag(makeNew)).name, 'New-1');
+      await store.close();
+
+      store = openStore();
+      expect(await ids(), hasLength(2), reason: 'the last one stays open');
+      await store.openEvent(first.id);
+      expect((await store.load()).map(values), [
+        values(start),
+        values(hungFlag),
+      ]);
+      expect((await store.loadMap())!.picture.readAsBytesSync(), [1]);
+      expect(await store.loadDraft(newFlagDraft), {'code': 'A'});
+      expect(pictures(), hasLength(2));
+    });
+
+    test('a list of an event that is not open updates and opens it', () async {
+      await store.saveList([start]);
+      await store.saveList([other]);
+      expect((await store.saveList([start, hungFlag])).another, isTrue);
+      expect(await ids(), [start.id, hungFlag.id]);
+      expect(await store.events(), hasLength(2));
+    });
+
+    test('a list with flags of two events changes nothing', () async {
+      await store.saveList([start]);
+      await store.saveList([other]);
+      await expectLater(
+        store.saveList([start, other]),
+        throwsA(isA<SpotsFileException>()),
+      );
+      expect(await ids(), ['sother']);
+      expect(await store.events(), hasLength(2));
+    });
+
+    test('a newer list keeps what I did, also in the history', () async {
+      await store.saveList([start, other]);
+      await store.update(
+        other.id,
+        (s) => s.withCode('AB').hang(code: 'AB', at: DateTime(2027)),
+      );
+      final mine = await store.addNewFlag(
+        (name) => makeNew(name).hang(code: 'CD', at: DateTime(2027)),
+      );
+      await store.saveList([other, hungFlag]);
+      final now = await store.load();
+      expect(now.map((s) => s.id), ['sother', mine.id, hungFlag.id]);
+      expect(now.first.code, 'AB');
+      // START was not in the plan any more, but it can come back.
+      expect(values((await store.history(start.id)).single), values(start));
+      await store.saveList([start, other, hungFlag]);
+      expect(await ids(), contains(start.id));
+    });
+
+    test('knows if the list was sent after the last change', () async {
+      Future<bool> isSent() async => (await store.events()).first.isSent;
+      await store.saveList([start, hungFlag]);
+      expect(await isSent(), isTrue, reason: 'nothing to send yet');
+      await store.update(hungFlag.id, (s) => s.withCode('XY'));
+      expect(await isSent(), isFalse);
+      // A newer list doesn't send my change.
+      await store.saveList([start, hungFlag, other]);
+      expect(await isSent(), isFalse);
+      await store.markSent(writeSpots(await store.load()));
+      await store.close();
+      store = openStore();
+      expect(await isSent(), isTrue);
+      await store.saveList([start, hungFlag]);
+      expect(await isSent(), isTrue);
+      await store.hide(start.id);
+      expect(await isSent(), isFalse);
+    });
+
+    test('deletes one event completely, and nothing of the other', () async {
+      await store.saveList([hungFlag]);
+      await store.saveMap(map, Uint8List.fromList([1]));
+      await store.savePhoto(hungFlag.id, Uint8List.fromList([1]));
+      await store.saveList([other]);
+      await store.saveMap(map, Uint8List.fromList([2]));
+      await store.savePhoto(other.id, Uint8List.fromList([2]));
+      await store.savePhoto(other.id, Uint8List.fromList([3]));
+      await store.update(other.id, (s) => s.withCode('AB'));
+      await store.saveDraft(other.id, {'code': 'A'});
+
+      await store.deleteEvent((await store.events()).first.id);
+      expect((await store.load()).map(values), [values(hungFlag)]);
+      expect(await store.loadPhoto(hungFlag.id), [1]);
+      expect((await store.loadMap())!.picture.readAsBytesSync(), [1]);
+      expect(pictures(), hasLength(1));
+      expect(await store.loadPhoto(other.id), isNull);
+      expect(await store.history(other.id), isEmpty);
+      expect(await store.loadDraft(other.id), isNull);
+
+      // The last one too. Then the same list starts from the beginning.
+      await store.deleteEvent((await store.events()).single.id);
+      expect(await store.events(), isEmpty);
+      expect(await store.load(), isEmpty);
+      expect((await store.saveList([other])).another, isFalse);
+      expect((await store.load()).map(values), [values(other)]);
+    });
   });
 }

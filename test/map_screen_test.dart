@@ -16,17 +16,20 @@ import 'fakes.dart';
 // All places here are made up.
 final listFile = File('examples/spots.csv').readAsBytesSync();
 final mapFile = File('examples/phone-map.json').readAsBytesSync();
+final farAway = utf8.encode('id,name,lat,lon\nsfar,F1,50.1,20.6');
 const savedFlag = Spot(id: 's0123456789a', name: 'S9', lat: 52.1, lon: 19.6);
 
 void main() {
   late FakeStore store;
   late FakeGps gps;
   late List<Uint8List> files;
+  late FakeSender sender;
 
   setUp(() {
     store = FakeStore();
     gps = FakeGps();
     files = [];
+    sender = FakeSender();
   });
 
   Future<void> showScreen(WidgetTester tester) async {
@@ -38,6 +41,7 @@ void main() {
           store: store,
           gps: gps,
           camera: FakeCamera(),
+          sender: sender,
           pickFiles: () async => files,
           readMapFile: (bytes) async => readMap(bytes),
         ),
@@ -64,6 +68,12 @@ void main() {
       ..saved = readSpots(listFile).spots
       ..map = (map: exampleMap.map, picture: File('none.jpg'));
     await showScreen(tester);
+  }
+
+  Future<void> menu(WidgetTester tester, String text) async {
+    await tester.tap(find.byType(PopupMenuButton<void>));
+    await tester.pumpAndSettle();
+    await tap(tester, text);
   }
 
   Finder mark(String id) =>
@@ -129,32 +139,25 @@ void main() {
       await showExample(tester);
       final before = store.saved;
       files = [Uint8List.fromList(mapFile)];
-      await tester.tap(find.byType(PopupMenuButton<void>));
-      await tester.pumpAndSettle();
-      await tap(tester, 'Open map and list');
+      await menu(tester, 'Open map and list');
       expect(store.map!.picture.path, 'example-map.jpg');
       expect(store.saved, same(before));
       expect(find.byType(FlagMark), findsNWidgets(5));
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('never replaces a saved list', (tester) async {
-      await showExample(tester);
-      files = [utf8.encode('name,lat,lon\nX1,52.1,19.6')];
-      await tester.tap(find.byType(PopupMenuButton<void>));
-      await tester.pumpAndSettle();
-      await tap(tester, 'Open map and list');
-      expect(find.text('There is already a list'), findsOneWidget);
-      expect(store.saved, hasLength(7));
+    testWidgets('refuses a map without any of the flags', (tester) async {
+      await openFiles(tester, [farAway, mapFile]);
+      expect(find.textContaining('it was not opened'), findsOneWidget);
+      expect(store.map, isNull);
     });
 
-    testWidgets('asks if it is the right map when no flag is on it', (
+    testWidgets('asks about a map that was opened before the list', (
       tester,
     ) async {
-      await openFiles(tester, [
-        utf8.encode('id,name,lat,lon\ns0123456789a,S1,50.1,20.6'),
-        mapFile,
-      ]);
+      await openFiles(tester, [mapFile]);
+      files = [farAway];
+      await tap(tester, 'Open list');
       expect(find.text('Is this the right map?'), findsOneWidget);
     });
 
@@ -185,6 +188,129 @@ void main() {
       }
       expect(find.byType(FlagMark), findsNothing);
       expect(find.byType(MapView), findsNothing);
+    });
+  });
+
+  group('events', () {
+    testWidgets('another list opens another event, and I can go back', (
+      tester,
+    ) async {
+      await showExample(tester);
+      files = [farAway];
+      await menu(tester, 'Open map and list');
+      expect(find.text('Another event'), findsOneWidget);
+      await tap(tester, 'OK');
+      expect(find.text('Hung: 0 of 1'), findsOneWidget);
+      expect(find.byType(MapView), findsNothing);
+
+      await menu(tester, 'Events');
+      expect(find.text('Event without a map'), findsOneWidget);
+      await tap(tester, 'example-map');
+      expect(find.text('Hung: 0 of 5'), findsOneWidget);
+      expect(find.byType(FlagMark), findsNWidgets(5));
+    });
+
+    testWidgets('a map of another event is refused if it comes alone', (
+      tester,
+    ) async {
+      store
+        ..saved = readSpots(farAway).spots
+        ..map = (map: exampleMap.map, picture: File('old.jpg'));
+      await showScreen(tester);
+      files = [Uint8List.fromList(mapFile)];
+      await menu(tester, 'Open map and list');
+      expect(find.textContaining('it was not opened'), findsOneWidget);
+      expect(store.map!.picture.path, 'old.jpg');
+    });
+
+    testWidgets('a map waits if its list has a problem', (tester) async {
+      await showExample(tester);
+      files = [Uint8List.fromList(mapFile), utf8.encode('name\nS1')];
+      await menu(tester, 'Open map and list');
+      await tap(tester, 'OK');
+      expect(find.textContaining('the list has a problem'), findsOneWidget);
+      expect(store.map!.picture.path, 'none.jpg');
+    });
+
+    testWidgets('a newer list says what is new and keeps what I hung', (
+      tester,
+    ) async {
+      await showExample(tester);
+      final s1 = idOf('S1');
+      await store.update(s1, (s) => s.hang(code: 'AB', at: DateTime(2027)));
+      files = [
+        utf8.encode(
+          'id,name,lat,lon\n$s1,S1,52.1012,19.6010\nsnew,S6,52.1,19.6',
+        ),
+      ];
+      await menu(tester, 'Open map and list');
+      expect(find.textContaining('New: 1.'), findsOneWidget);
+      expect(find.textContaining('START, S2, S3'), findsOneWidget);
+      await tap(tester, 'OK');
+      expect(find.text('Hung: 1 of 2'), findsOneWidget);
+      expect(find.byType(FlagMark), findsNWidgets(2));
+    });
+
+    testWidgets('deleting asks twice if the list was not sent', (tester) async {
+      await showExample(tester);
+      await menu(tester, 'Events');
+      expect(find.textContaining('Not sent yet'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.delete_outline));
+      await tester.pumpAndSettle();
+      await tap(tester, 'Delete');
+      expect(find.text('Your work is not sent!'), findsOneWidget);
+      await tap(tester, 'Keep');
+      expect(store.saved, hasLength(7));
+
+      store.sent = utf8.decode(writeSpots(store.saved));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await menu(tester, 'Events');
+      expect(find.textContaining('Not sent yet'), findsNothing);
+      await tester.tap(find.byIcon(Icons.delete_outline));
+      await tester.pumpAndSettle();
+      await tap(tester, 'Delete');
+      expect(store.saved, isEmpty);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Choose spots.csv'), findsOneWidget);
+    });
+  });
+
+  group('sending', () {
+    Future<void> typeName(WidgetTester tester, String name) async {
+      await tester.enterText(find.byType(TextField), name);
+      await tester.pump();
+    }
+
+    testWidgets('shares the whole list and remembers my name', (tester) async {
+      await showExample(tester);
+      await menu(tester, 'Send the list');
+      expect(find.text('example-map-'), findsOneWidget);
+      await tap(tester, 'Share');
+      expect(sender.shared, isEmpty, reason: 'the name of a person is missing');
+
+      await typeName(tester, 'jakuza-kuba');
+      await tap(tester, 'Share');
+      expect(sender.shared, ['jakuza-kuba.csv']);
+      expect(readSpots(sender.file!).spots, hasLength(7));
+      expect(store.sent, utf8.decode(sender.file!));
+      expect(find.text('Sent: jakuza-kuba.csv'), findsOneWidget);
+
+      await menu(tester, 'Send the list');
+      expect(find.text('example-map-kuba'), findsOneWidget);
+      await tap(tester, 'Save on this phone');
+      expect(sender.saved, ['example-map-kuba.csv']);
+    });
+
+    testWidgets('is not sent if I go back from the share menu', (tester) async {
+      sender.finishes = false;
+      await showExample(tester);
+      await menu(tester, 'Send the list');
+      await typeName(tester, 'jakuza-kuba');
+      await tap(tester, 'Share');
+      expect(store.sent, isNull);
+      expect(find.textContaining('Sent:'), findsNothing);
     });
   });
 

@@ -1,0 +1,105 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'dialogs.dart';
+import 'list_screen.dart';
+import 'spot_store.dart';
+import 'texts.dart';
+
+/// Every event on this phone. A tap opens one and goes back to the map.
+class EventsScreen extends StatefulWidget {
+  const EventsScreen({super.key, required this.store});
+
+  final SpotStore store;
+
+  @override
+  State<EventsScreen> createState() => _EventsScreenState();
+}
+
+class _EventsScreenState extends State<EventsScreen> {
+  List<SavedEvent> _events = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final events = await widget.store.events();
+    if (mounted) setState(() => _events = events);
+  }
+
+  Future<void> _open(SavedEvent event) async {
+    await widget.store.openEvent(event.id);
+    if (mounted) Navigator.pop(context);
+  }
+
+  Future<void> _delete(SavedEvent event) async {
+    if (!await askUser(
+      context,
+      title: Texts.deleteTitle(_nameOf(event)),
+      text: Texts.deleteText,
+      yes: Texts.delete,
+      no: Texts.keep,
+    )) {
+      return;
+    }
+    // Something here is nowhere else, so we ask again, with other words.
+    if (!event.isSent) {
+      if (!mounted) return;
+      final sure = await askUser(
+        context,
+        title: Texts.reallyDelete,
+        text: Texts.reallyDeleteText(hungText(flagsOf(event.spots))),
+        yes: Texts.deleteForever,
+        no: Texts.keep,
+      );
+      if (!sure) return;
+    }
+    try {
+      await widget.store.deleteEvent(event.id);
+    } catch (e) {
+      if (mounted) await showMessage(context, Texts.notDeleted, '$e');
+    }
+    await _load();
+  }
+
+  String _nameOf(SavedEvent event) =>
+      event.name.isEmpty ? Texts.noName : event.name;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text(Texts.events)),
+    body: SafeArea(
+      child: ListView.separated(
+        itemCount: _events.length,
+        separatorBuilder: (_, _) => const Divider(height: 1),
+        itemBuilder: (_, i) {
+          final event = _events[i];
+          return ListTile(
+            onTap: () => _open(event),
+            minTileHeight: 96,
+            title: Text(
+              _nameOf(event),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            ),
+            subtitle: Text(
+              [
+                hungText(flagsOf(event.spots)),
+                if (event.isOpen) Texts.open,
+                if (!event.isSent) Texts.changesNotSent,
+              ].join('\n'),
+              style: const TextStyle(fontSize: 18),
+            ),
+            trailing: IconButton(
+              onPressed: () => _delete(event),
+              tooltip: Texts.delete,
+              iconSize: 32,
+              icon: const Icon(Icons.delete_outline),
+            ),
+          );
+        },
+      ),
+    ),
+  );
+}

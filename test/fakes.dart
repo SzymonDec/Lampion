@@ -6,8 +6,11 @@ import 'dart:typed_data';
 import 'package:lampion/camera.dart';
 import 'package:lampion/event_map.dart';
 import 'package:lampion/gps.dart';
+import 'package:lampion/merge.dart';
+import 'package:lampion/sender.dart';
 import 'package:lampion/spot.dart';
 import 'package:lampion/spot_store.dart';
+import 'package:lampion/spots_csv.dart';
 
 /// Stands in for the database, which has its own tests.
 class FakeStore implements SpotStore {
@@ -29,12 +32,67 @@ class FakeStore implements SpotStore {
   Future<List<Spot>> load() async =>
       loadFails ? throw Exception('broken') : saved;
 
+  /// The events that are not open.
+  List<({List<Spot> spots, SavedMap? map})> others = [];
+  String? sent;
+
   @override
-  Future<void> saveNewList(List<Spot> spots) async {
+  Future<SavedList> saveList(List<Spot> spots) async {
     _save();
-    if (saved.isNotEmpty) throw const ListExistsException();
-    saved = spots;
+    final ids = {for (final s in spots) s.id};
+    final another = saved.isNotEmpty && !saved.any((s) => ids.contains(s.id));
+    if (another) {
+      others.add((spots: saved, map: map));
+      saved = [];
+      map = null;
+    }
+    final merged = mergeLists(saved, spots);
+    saved = merged.spots;
+    return (merged: merged, another: another);
   }
+
+  @override
+  Future<List<SavedEvent>> events() async => [
+    if (saved.isNotEmpty)
+      (
+        id: 0,
+        name: map?.map.name ?? '',
+        spots: saved,
+        isOpen: true,
+        isSent: sent == utf8.decode(writeSpots(saved)),
+      ),
+    for (final (i, event) in others.indexed)
+      (
+        id: i + 1,
+        name: event.map?.map.name ?? '',
+        spots: event.spots,
+        isOpen: false,
+        isSent: true,
+      ),
+  ];
+
+  @override
+  Future<void> openEvent(int id) async {
+    if (id == 0) return;
+    final event = others.removeAt(id - 1);
+    if (saved.isNotEmpty) others.add((spots: saved, map: map));
+    saved = event.spots;
+    map = event.map;
+  }
+
+  @override
+  Future<void> deleteEvent(int id) async {
+    _save();
+    if (id > 0) {
+      others.removeAt(id - 1);
+    } else {
+      saved = [];
+      map = null;
+    }
+  }
+
+  @override
+  Future<void> markSent(Uint8List file) async => sent = utf8.decode(file);
 
   @override
   Future<void> update(
@@ -153,6 +211,27 @@ class FakeCamera implements Camera {
 
   @override
   Future<Uint8List?> lostPhoto() async => lost;
+}
+
+class FakeSender implements Sender {
+  /// False if the user goes back from the share menu.
+  bool finishes = true;
+  final List<String> shared = [];
+  final List<String> saved = [];
+  Uint8List? file;
+
+  Future<bool> _send(List<String> names, String name, Uint8List bytes) async {
+    if (!finishes) return false;
+    names.add(name);
+    file = bytes;
+    return true;
+  }
+
+  @override
+  Future<bool> share(String name, Uint8List file) => _send(shared, name, file);
+
+  @override
+  Future<bool> save(String name, Uint8List file) => _send(saved, name, file);
 }
 
 /// The smallest picture there is: one pixel.

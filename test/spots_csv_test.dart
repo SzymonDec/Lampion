@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lampion/sender.dart';
 import 'package:lampion/spot.dart';
 import 'package:lampion/spots_csv.dart';
 
@@ -136,5 +137,52 @@ void main() {
   test('explains a file that is not UTF-8', () {
     // 0xB3 is the letter ł in the old Windows encoding.
     expect(() => readSpots([0xB3]), throwsA(isA<SpotsFileException>()));
+  });
+
+  test('writes a list that can be read again, with every column', () {
+    const spot = Spot(
+      id: 's1',
+      name: 'S1',
+      code: 'AB',
+      person: 'Kasia',
+      status: Status.hung,
+      lat: 52.1012,
+      lon: 19.6,
+      note: 'źródło; "duże",\ndrzewo',
+      hungLat: 52.2,
+      hungLon: 19.7,
+      accuracy: 4.5,
+      hungAt: '2027-01-10T06:30:00+01:00',
+      movedLat: 52.3,
+      movedLon: 19.8,
+      extra: {'hung_by': '', 'colour': 'red'},
+    );
+    const start = Spot(
+      id: 's2',
+      name: 'START',
+      kind: Kind.start,
+      lat: 52,
+      lon: 19.5,
+    );
+    final file = writeSpots([spot, start]);
+    expect(file.take(3), [0xEF, 0xBB, 0xBF], reason: 'for Excel');
+    expect(
+      utf8.decode(file).split('\n').first,
+      '${spotColumns.join(',')},hung_by,colour',
+    );
+    final [first, second] = readSpots(file).spots;
+    expect((first.note, first.movedLat), (spot.note, 52.3));
+    expect((first.accuracy, first.hungAt), (4.5, spot.hungAt));
+    expect(first.extra, spot.extra);
+    expect((second.kind, second.hungLat), (Kind.start, null));
+    // What is read is written in the same way.
+    expect(writeSpots([first]), writeSpots([spot]));
+  });
+
+  test('cleans the name of a file and finds the person in it', () {
+    expect(cleanFileName(' jakuza: E1/kuba.CSV '), 'jakuza-E1-kuba');
+    expect(senderIn('jakuza-2027-kuba', 'jakuza-2027'), 'kuba');
+    expect(senderIn('other-ola', 'jakuza'), 'ola');
+    expect(senderIn('ola', 'jakuza'), 'ola');
   });
 }

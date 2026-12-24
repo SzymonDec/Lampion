@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'camera.dart';
 import 'dialogs.dart';
 import 'event_map.dart';
+import 'events_screen.dart';
 import 'flag_screen.dart';
 import 'gps.dart';
 import 'list_screen.dart';
@@ -15,6 +16,8 @@ import 'move_screen.dart';
 import 'my_position.dart';
 import 'new_flag.dart';
 import 'new_flag_screen.dart';
+import 'send_dialog.dart';
+import 'sender.dart';
 import 'spot.dart';
 import 'spot_store.dart';
 import 'spots_csv.dart';
@@ -37,6 +40,7 @@ class MapScreen extends StatefulWidget {
     required this.store,
     this.gps = const Gps(),
     this.camera = const Camera(),
+    this.sender = const Sender(),
     this.pickFiles = pickEventFiles,
     this.readMapFile = readMapInBackground,
   });
@@ -44,6 +48,7 @@ class MapScreen extends StatefulWidget {
   final SpotStore store;
   final Gps gps;
   final Camera camera;
+  final Sender sender;
 
   /// Tests replace these two, because they can't use the phone's file window
   /// or work in the background.
@@ -181,58 +186,135 @@ class _MapScreenState extends State<MapScreen> {
     if (_opening) return;
     setState(() => _opening = true);
     // Shown at the end, when everything is saved.
-    final messages = <_Message?>[];
+    final messages = <_Message>[];
     try {
       final files = await widget.pickFiles();
-      // One bad file must not stop the other one.
-      for (final bytes in files) {
-        messages.add(await _openFile(bytes));
+      final (maps, lists) = (
+        files.where(looksLikeMap),
+        files.where((file) => !looksLikeMap(file)),
+      );
+      // The lists come first, because a list says which event it is.
+      var listsAreGood = true;
+      for (final bytes in lists) {
+        if (!await _openFile(_openListFile, bytes, messages)) {
+          listsAreGood = false;
+        }
       }
-      if (files.isNotEmpty) messages.add(_checkRightMap());
+      for (final bytes in maps) {
+        // This map may belong to the event of the list that failed.
+        if (!listsAreGood && _flags.isNotEmpty) {
+          messages.add((Texts.fileProblem, Texts.mapWaits));
+        } else {
+          await _openFile(_openMapFile, bytes, messages);
+        }
+      }
     } catch (e) {
       messages.add((Texts.notSaved, '$e'));
     }
     if (!mounted) return;
     setState(() => _opening = false);
     unawaited(_watchMe(ask: true));
-    for (final (title, text) in messages.nonNulls) {
+    for (final (title, text) in messages) {
       await _showMessage(title, text);
     }
   }
 
-  /// Saves a list or a map. Gives a message if the user must know something.
-  Future<_Message?> _openFile(Uint8List bytes) async {
+  /// Opens one file. False if it failed, and then [messages] says why. One
+  /// bad file must not stop the other one.
+  Future<bool> _openFile(
+    Future<void> Function(Uint8List bytes, List<_Message> messages) open,
+    Uint8List bytes,
+    List<_Message> messages,
+  ) async {
     try {
-      if (looksLikeMap(bytes)) {
-        final file = await widget.readMapFile(bytes);
-        await widget.store.saveMap(file.map, file.jpeg);
-        await _loadMap();
-        return null;
-      }
-      final file = readSpots(bytes);
-      await widget.store.saveNewList(file.spots);
-      await _loadSpots();
-      return file.newIds == 0
-          ? null
-          : (Texts.newIds, Texts.newIdsText(file.newIds));
+      await open(bytes, messages);
+      return true;
     } on SpotsFileException catch (e) {
-      return (Texts.fileProblem, e.message);
+      messages.add((Texts.fileProblem, e.message));
     } on MapFileException catch (e) {
-      return (Texts.fileProblem, e.message);
-    } on ListExistsException {
-      return (Texts.listExists, Texts.listNotChanged);
+      messages.add((Texts.fileProblem, e.message));
     } catch (e) {
-      return (Texts.notSaved, '$e');
+      messages.add((Texts.notSaved, '$e'));
+    }
+    return false;
+  }
+
+  Future<void> _openListFile(Uint8List bytes, List<_Message> messages) async {
+    final file = readSpots(bytes);
+    final (:merged, :another) = await widget.store.saveList(file.spots);
+    await _loadEvent();
+    if (file.newIds > 0) {
+      messages.add((Texts.newIds, Texts.newIdsText(file.newIds)));
+    }
+    if (another) messages.add((Texts.otherEvent, Texts.otherEventText));
+    final (:spots, :added, :removed, :movedByBoth) = merged;
+    if (added < spots.length || removed.isNotEmpty) {
+      messages.add((
+        Texts.updated,
+        Texts.updatedText(added, removed, movedByBoth),
+      ));
+    }
+    // The map may have been opened before the list.
+    if (_map case final map? when !_isRightMap(map.map)) {
+      messages.add((Texts.wrongMap, Texts.wrongMapText));
     }
   }
 
+  Future<void> _openMapFile(Uint8List bytes, List<_Message> messages) async {
+    final file = await widget.readMapFile(bytes);
+    if (!_isRightMap(file.map)) {
+      messages.add((Texts.wrongMap, Texts.mapNotOpened));
+      return;
+    }
+    await widget.store.saveMap(file.map, file.jpeg);
+    await _loadMap();
+  }
+
   /// A map of another place would look like a map without flags.
-  _Message? _checkRightMap() {
-    final map = _map?.map;
-    if (map == null || _flags.isEmpty) return null;
-    return _flags.any((f) => map.contains(f.place.lat, f.place.lon))
-        ? null
-        : (Texts.wrongMap, Texts.wrongMapText);
+  bool _isRightMap(EventMap map) =>
+      _flags.isEmpty ||
+      _flags.any((f) => map.contains(f.place.lat, f.place.lon));
+
+  // ---------- Events and sending ----------
+
+  /// Shows the event that is open now. It may be another one than before.
+  Future<void> _loadEvent() async {
+    _chosenId = null;
+    await _loadSpots();
+    await _loadMap();
+  }
+
+  Future<void> _openEvents() async {
+    await _push<void>(EventsScreen(store: widget.store));
+    await _loadEvent();
+    if (mounted) await _watchMe(ask: false);
+  }
+
+  Future<void> _send() async {
+    try {
+      final last = await widget.store.loadDraft(senderDraft);
+      if (!mounted) return;
+      final map = cleanFileName(_map?.map.name ?? '');
+      final event = map.isEmpty ? Texts.flagsFile : map;
+      final choice = await askHowToSend(
+        context,
+        '$event-${last?['name'] ?? ''}',
+      );
+      if (choice == null) return;
+      await widget.store.saveDraft(senderDraft, {
+        'name': senderIn(choice.name, event),
+      });
+      final name = '${choice.name}.csv';
+      final file = writeSpots(await widget.store.load());
+      final sent = choice.share
+          ? await widget.sender.share(name, file)
+          : await widget.sender.save(name, file);
+      if (!sent) return;
+      await widget.store.markSent(file);
+      if (mounted) _showShortly(Texts.sent(name));
+    } catch (e) {
+      await _showMessage(Texts.notSent, '$e');
+    }
   }
 
   // ---------- Buttons and flags ----------
@@ -470,16 +552,13 @@ class _MapScreenState extends State<MapScreen> {
       appBar: AppBar(
         title: Text(_flags.isEmpty ? 'Lampion' : hungText(_flags)),
         actions: [
-          if (ready && _map != null)
+          if (ready && !_opening)
             PopupMenuButton<void>(
+              iconSize: 32,
               itemBuilder: (_) => [
-                PopupMenuItem(
-                  onTap: _openFiles,
-                  child: const Text(
-                    Texts.openFiles,
-                    style: TextStyle(fontSize: 20),
-                  ),
-                ),
+                if (_flags.isNotEmpty) _menuItem(Texts.send, _send),
+                _menuItem(Texts.openFiles, _openFiles),
+                _menuItem(Texts.events, _openEvents),
               ],
             ),
         ],
@@ -514,6 +593,13 @@ class _MapScreenState extends State<MapScreen> {
       bottomNavigationBar: ready ? SafeArea(child: _buttons()) : null,
     );
   }
+
+  PopupMenuItem<void> _menuItem(String text, VoidCallback onTap) =>
+      PopupMenuItem(
+        onTap: onTap,
+        height: 64,
+        child: Text(text, style: const TextStyle(fontSize: 20)),
+      );
 
   Widget _withoutMap() => _Explanation(
     _opening
