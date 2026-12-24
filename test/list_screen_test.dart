@@ -42,11 +42,6 @@ void main() {
     await openList(tester, store, File('examples/spots.csv').readAsBytesSync());
     expect(store.saved, hasLength(7));
 
-    // The example has no ids, so the app says that it made them.
-    expect(find.text('New ids'), findsOneWidget);
-    await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
-
     expect(find.text('Hung: 0 of 5'), findsOneWidget);
     for (final name in ['S1', 'S2', 'S3', 'S4', 'S5']) {
       expect(find.text(name), findsOneWidget);
@@ -54,6 +49,15 @@ void main() {
     expect(find.text('top of the knoll'), findsOneWidget);
     expect(find.text('START'), findsNothing);
     expect(find.text('Open list'), findsNothing);
+  });
+
+  testWidgets('says when it made new ids', (tester) async {
+    await openList(
+      tester,
+      FakeStore(),
+      utf8.encode('name,lat,lon\nS1,52.1,19.6'),
+    );
+    expect(find.text('New ids'), findsOneWidget);
   });
 
   testWidgets('shows the person, and is quiet when ids exist', (tester) async {
