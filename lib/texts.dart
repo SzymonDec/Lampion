@@ -1,5 +1,6 @@
 /// The texts that the user sees, in one place, so that the app can be
-/// translated later. Texts from steps 1 and 2 are still in their own files.
+/// translated later. Only the messages about a bad list are still in
+/// spots_csv.dart.
 abstract final class Texts {
   // Opening files
   static const openFiles = 'Open map and list';
@@ -58,8 +59,43 @@ abstract final class Texts {
       ? '${metres.round()} m from you'
       : '${(metres / 1000).toStringAsFixed(1)} km from you';
   static const back = 'Back';
+  static const code = 'Code on the flag';
+  static const hang = 'Hung';
+  static const saveCode = 'Save code';
+  static const cancel = 'Cancel';
+  static const noCode = 'No code';
+  static const noCodeText = 'Type the letters on the flag.';
+  static const repeatedCode = 'Repeated code';
+  static String repeatedCodeText(String name, String code) =>
+      '$name already has the code $code.';
+  static const useAnyway = 'Use it anyway';
+  static const change = 'Change it';
+  static const flagNotSaved = 'NOT saved';
+  static const saved = 'Saved';
+  static String hungAt(String time) => 'hung at $time';
+  static const noPosition = 'No position';
+  static String position(int metres) => 'position ±$metres m';
+  static const standStill = 'Stand still for a better position';
+  static const measureAgain = 'I am at the flag: measure again';
+  static const correctCode = 'Correct the code';
+  static const notHung = 'Not hung';
+  static const notHungTitle = 'Not hung?';
+  static String notHungText(String name) =>
+      '$name goes back to "not hung yet", without its code, time, position '
+      'and photo. The phone keeps them in its history.';
+  static const yesNotHung = 'Yes, not hung';
+  static const keep = 'Keep';
+
+  // GPS on the screen of a flag
+  static const gpsSearching = 'GPS: searching...';
+  static String gps(int metres) => 'GPS: ±$metres m';
+  static const noPositionSaved = 'No position is saved now.';
+  static const openSettings = 'Open settings';
 
   // Photos
+  static const takePhoto = 'Take photo';
+  static const takeNewPhoto = 'Take a new photo';
+  static const thisPhotoNotSaved = 'The photo is NOT saved';
   static const photoSaved = 'Photo saved';
   static String photoSavedText(String name) => 'Your photo of $name is saved.';
   static const photoNotSaved = 'A photo was NOT saved';

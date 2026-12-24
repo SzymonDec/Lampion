@@ -7,17 +7,21 @@ import 'camera.dart';
 import 'dialogs.dart';
 import 'event_map.dart';
 import 'gps.dart';
+import 'my_position.dart';
 import 'spot.dart';
 import 'spot_store.dart';
 import 'texts.dart';
 
-/// A position is good enough when it is this exact, in metres. Until then we
-/// keep measuring, and the user should stay by the flag.
+/// A position is good enough when it is this exact, in metres.
 const goodAccuracy = 15.0;
 
-/// How long we look for a better position once we have one. Later, the user
-/// has probably walked away from the flag.
-const improveTime = Duration(minutes: 1);
+/// How long we look for a better position after "Hung". Later, the user has
+/// probably walked away.
+const improveTime = Duration(seconds: 15);
+
+/// How long "measure again" waits for the first position. GPS that was just
+/// turned on needs more time.
+const firstFixTime = Duration(minutes: 1);
 
 /// One flag: type its code and tap "Hung", or correct it later.
 class FlagScreen extends StatefulWidget {
@@ -51,124 +55,86 @@ class _FlagScreenState extends State<FlagScreen> {
   /// True while a code is being saved, so a second tap does nothing.
   bool _savingCode = false;
 
+  bool _takingPhoto = false;
+
   /// The newest save. The next one waits for it, so none is skipped.
   Future<void> _lastSave = Future.value();
 
-  /// Where we are now. Null if the last measurement is too old.
-  Fix? _fix;
-  Timer? _fixTooOld;
-  GpsProblem? _gpsProblem;
-  StreamSubscription<Fix>? _gps;
-  bool _gpsStarting = false;
+  /// GPS measures from the moment this screen opens.
+  late final _me = MyPosition(widget.gps);
 
-  /// True from "Hung" until the position is good, or the user leaves.
-  bool _measuring = false;
+  /// True while each better position is saved. It ends when the position is
+  /// good, when the time is over, or when the user touches the screen or
+  /// leaves. So the position never follows a user who walks away.
+  bool _improving = false;
   Timer? _improveTimeOver;
-
-  /// True while the camera or the settings are open. The user is then still
-  /// at the flag. Otherwise, leaving the app ends the measuring.
-  bool _backSoon = false;
 
   late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
-    // The user may come back from the settings, where they turned GPS on.
+    _me
+      ..addListener(_onPosition)
+      ..start(ask: true);
     _lifecycle = AppLifecycleListener(
       onPause: () {
-        if (!_backSoon) _measuring = false;
+        _improving = false;
+        _me.stop();
       },
-      onResume: () {
-        _backSoon = false;
-        _startGps(ask: _gpsProblem == GpsProblem.off);
-      },
+      // The user may come back from the settings, where they turned GPS on.
+      onResume: () => _me.start(ask: _me.problem == GpsProblem.off),
     );
-    _startGps(ask: true);
     _loadPhoto();
   }
 
   @override
   void dispose() {
     _lifecycle.dispose();
-    _gps?.cancel();
-    _fixTooOld?.cancel();
     _improveTimeOver?.cancel();
+    _me.dispose();
     _code.dispose();
     super.dispose();
   }
 
-  // ---------- GPS ----------
+  // ---------- Position ----------
 
-  Future<void> _startGps({required bool ask}) async {
-    if (_gpsStarting) return;
-    _gpsStarting = true;
-    try {
-      unawaited(_gps?.cancel());
-      _gps = null;
-      final problem = await widget.gps.check(ask: ask);
-      if (!mounted) return;
-      setState(() {
-        _gpsProblem = problem;
-        _fix = null;
-      });
-      if (problem == null) {
-        _gps = widget.gps.watch().listen(_onFix, onError: _onGpsError);
-      }
-    } on Exception catch (e) {
-      _onGpsError(e);
-    } finally {
-      _gpsStarting = false;
-    }
-  }
-
-  Future<void> _openSettings(GpsProblem problem) async {
-    _backSoon = true;
-    await widget.gps.openSettings(problem);
-  }
-
-  void _onGpsError(Object error) {
-    debugPrint('GPS: $error');
+  void _onPosition() {
     if (!mounted) return;
-    setState(() {
-      _fix = null;
-      _gpsProblem = GpsProblem.off;
-    });
-  }
-
-  void _onFix(Fix fix) {
-    if (!mounted) return;
-    // After 10 seconds without news, we may have walked away from there.
-    _fixTooOld?.cancel();
-    _fixTooOld = Timer(const Duration(seconds: 10), () {
-      if (mounted) setState(() => _fix = null);
-    });
-    setState(() => _fix = fix);
-    if (_measuring) _savePosition(fix);
+    setState(() {});
+    final best = _me.best;
+    if (_improving && best != null) _savePosition(best);
   }
 
   /// Saves [fix] if it is better than what we have.
   Future<void> _savePosition(Fix fix) => _save(
-    () => widget.store.update(_flag.id, (s) => s.withBetterPosition(fix)),
+    // The user may touch the screen while an earlier save is still running.
+    () => widget.store.update(
+      _flag.id,
+      (s) => _improving ? s.withBetterPosition(fix) : s,
+    ),
   );
 
-  void _startMeasuring() {
+  void _improveFor(Duration time) {
     _improveTimeOver?.cancel();
-    _improveTimeOver = null;
-    setState(() => _measuring = true);
+    _improveTimeOver = Timer(time, () {
+      if (mounted) setState(() => _improving = false);
+    });
+    setState(() => _improving = true);
   }
 
-  /// Stops when the position is good, or a minute after the first position.
-  void _checkMeasuring() {
-    if (!_measuring || _flag.hungLat == null) return;
-    if ((_flag.accuracy ?? 0) <= goodAccuracy) {
-      _measuring = false;
-    } else {
-      _improveTimeOver ??= Timer(improveTime, () {
-        if (mounted) setState(() => _measuring = false);
-      });
-    }
+  void _measureAgain() {
+    _improveFor(firstFixTime);
+    _onPosition();
   }
+
+  /// Stops when the position is good.
+  void _checkImproving() {
+    if (_flag.hungLat != null && !_needsBetterPosition) _improving = false;
+  }
+
+  bool get _needsBetterPosition =>
+      _flag.hungLat == null || (_flag.accuracy ?? 0) > goodAccuracy;
 
   // ---------- Saving ----------
 
@@ -186,19 +152,24 @@ class _FlagScreenState extends State<FlagScreen> {
       final spots = await widget.store.load();
       if (!mounted) return true;
       setState(() {
+        final hadPosition = _flag.hungLat != null;
         _flag = spots.firstWhere((s) => s.id == _flag.id);
-        _checkMeasuring();
+        // "Measure again" waited for the first position. Now improve it.
+        if (_improving && !hadPosition && _flag.hungLat != null) {
+          _improveFor(improveTime);
+        }
+        _checkImproving();
       });
       return true;
     } catch (e) {
-      _measuring = false;
+      _improving = false;
       _showNotSaved(e);
       return false;
     }
   }
 
   void _showNotSaved(Object error) {
-    if (mounted) showMessage(context, 'NOT saved', '$error');
+    if (mounted) showMessage(context, Texts.flagNotSaved, '$error');
   }
 
   /// The "Hung" button, and "Save code" when correcting.
@@ -217,7 +188,7 @@ class _FlagScreenState extends State<FlagScreen> {
   Future<void> _checkAndSaveCode() async {
     final code = cleanCode(_code.text);
     if (code.isEmpty) {
-      await showMessage(context, 'No code', 'Type the letters on the flag.');
+      await showMessage(context, Texts.noCode, Texts.noCodeText);
       return;
     }
     if (!await _codeIsAllowed(code) || !mounted) return;
@@ -231,14 +202,14 @@ class _FlagScreenState extends State<FlagScreen> {
     }
 
     final at = DateTime.now();
-    final fix = _fix;
-    _startMeasuring();
-    await _save(
+    final fix = _me.best;
+    final saved = await _save(
       () => widget.store.update(
         _flag.id,
         (s) => s.hang(code: code, at: at, fix: fix),
       ),
     );
+    if (saved && mounted && _needsBetterPosition) _improveFor(improveTime);
   }
 
   /// Warns about a repeated code. The user may still use it.
@@ -249,28 +220,25 @@ class _FlagScreenState extends State<FlagScreen> {
     if (!mounted) return false;
     return askUser(
       context,
-      title: 'Repeated code',
-      text: '${other.name} already has the code $code.',
-      yes: 'Use it anyway',
-      no: 'Change it',
+      title: Texts.repeatedCode,
+      text: Texts.repeatedCodeText(other.name, code),
+      yes: Texts.useAnyway,
+      no: Texts.change,
     );
   }
 
   Future<void> _notHung() async {
     final sure = await askUser(
       context,
-      title: 'Not hung?',
-      text:
-          '${_flag.name} goes back to planned. Its code, time, position and '
-          'photo are deleted.',
-      yes: 'Delete them',
-      no: 'Keep',
+      title: Texts.notHungTitle,
+      text: Texts.notHungText(_flag.name),
+      yes: Texts.yesNotHung,
+      no: Texts.keep,
     );
     if (!sure || !mounted) return;
-    _measuring = false;
     final saved = await _save(
       () =>
-          widget.store.update(_flag.id, (s) => s.notHung(), deletePhoto: true),
+          widget.store.update(_flag.id, (s) => s.notHung(), removePhoto: true),
     );
     if (!saved || !mounted) return;
     _code.clear();
@@ -289,8 +257,8 @@ class _FlagScreenState extends State<FlagScreen> {
   }
 
   Future<void> _takePhoto() async {
-    if (_backSoon) return;
-    _backSoon = true;
+    if (_takingPhoto) return;
+    _takingPhoto = true;
     try {
       await widget.store.startPhoto(_flag.id);
       final photo = await widget.camera.takePhoto();
@@ -301,9 +269,9 @@ class _FlagScreenState extends State<FlagScreen> {
       await widget.store.savePhoto(_flag.id, photo);
       await _loadPhoto();
     } catch (e) {
-      if (mounted) await showMessage(context, 'The photo is NOT saved', '$e');
+      if (mounted) await showMessage(context, Texts.thisPhotoNotSaved, '$e');
     } finally {
-      _backSoon = false;
+      _takingPhoto = false;
     }
   }
 
@@ -312,28 +280,38 @@ class _FlagScreenState extends State<FlagScreen> {
   @override
   Widget build(BuildContext context) {
     final typing = _flag.status == Status.planned || _correcting;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _flag.name,
-          style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+    return Listener(
+      // Any touch ends the measuring at once. The screen changes only when the
+      // finger is up again, or a button could move away from under it.
+      onPointerDown: (_) => _improving = false,
+      onPointerUp: (_) => _onPosition(),
+      onPointerCancel: (_) => _onPosition(),
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            _flag.name,
+            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+          ),
         ),
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            if (_flag.note.isNotEmpty)
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (_flag.note.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Text(_flag.note, style: const TextStyle(fontSize: 20)),
+                ),
               Padding(
                 padding: const EdgeInsets.only(bottom: 16),
-                child: Text(_flag.note, style: const TextStyle(fontSize: 20)),
+                child: Text(
+                  _statusText(),
+                  style: const TextStyle(fontSize: 20),
+                ),
               ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Text(_statusText(), style: const TextStyle(fontSize: 20)),
-            ),
-            ...typing ? _typingParts() : _hungParts(),
-          ],
+              ...typing ? _typingParts() : _hungParts(),
+            ],
+          ),
         ),
       ),
     );
@@ -341,7 +319,7 @@ class _FlagScreenState extends State<FlagScreen> {
 
   /// For example "Not hung yet, 120 m from you".
   String _statusText() {
-    final fix = _fix;
+    final fix = _me.fix;
     final (:lat, :lon) = _flag.place;
     return [
       switch (_flag.status) {
@@ -363,20 +341,20 @@ class _FlagScreenState extends State<FlagScreen> {
       textAlign: TextAlign.center,
       style: const TextStyle(fontSize: 40, fontWeight: FontWeight.bold),
       decoration: const InputDecoration(
-        labelText: 'Code on the flag',
+        labelText: Texts.code,
         border: OutlineInputBorder(),
       ),
       onSubmitted: (_) => _saveCode(),
     ),
     const SizedBox(height: 16),
     _BigButton(
-      text: _correcting ? 'Save code' : 'Hung',
+      text: _correcting ? Texts.saveCode : Texts.hang,
       onPressed: _savingCode ? null : _saveCode,
     ),
     const SizedBox(height: 16),
     if (_correcting)
       _SmallButton(
-        text: 'Cancel',
+        text: Texts.cancel,
         onPressed: () => setState(() => _correcting = false),
       )
     else
@@ -384,7 +362,8 @@ class _FlagScreenState extends State<FlagScreen> {
   ];
 
   List<Widget> _hungParts() {
-    final time = DateTime.tryParse(_flag.hungAt);
+    // Times with an offset are read as UTC, so turn them back.
+    final time = DateTime.tryParse(_flag.hungAt)?.toLocal();
     final accuracy = _flag.accuracy;
     final photo = _photo;
     return [
@@ -403,24 +382,39 @@ class _FlagScreenState extends State<FlagScreen> {
       const SizedBox(height: 8),
       Text(
         [
-          'Saved',
-          if (time != null) 'hung at ${_two(time.hour)}:${_two(time.minute)}',
-          if (_flag.hungLat == null)
-            'no position'
-          else if (accuracy != null)
-            'position ±${accuracy.round()} m',
+          Texts.saved,
+          if (time != null)
+            Texts.hungAt('${_two(time.hour)}:${_two(time.minute)}'),
+          if (_flag.hungLat != null && accuracy != null)
+            Texts.position(accuracy.round()),
         ].join(', '),
         style: const TextStyle(fontSize: 20),
       ),
-      if (_measuring) ...[
+      if (_flag.hungLat == null)
+        Text(
+          Texts.noPosition,
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: Theme.of(context).colorScheme.error,
+          ),
+        ),
+      if (_needsBetterPosition) ...[
         const SizedBox(height: 16),
-        if (_gpsProblem == null)
+        if (_improving && _me.problem == null)
           const Text(
-            'Measuring the position. Stay by the flag, or go back if '
-            'you don\'t want to wait.',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            Texts.standStill,
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
           ),
         ..._gpsParts(),
+        if (!_improving && _me.problem == null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: _SmallButton(
+              text: Texts.measureAgain,
+              onPressed: _measureAgain,
+            ),
+          ),
       ],
       const SizedBox(height: 24),
       _BigButton(
@@ -429,7 +423,7 @@ class _FlagScreenState extends State<FlagScreen> {
       ),
       const SizedBox(height: 16),
       _SmallButton(
-        text: photo == null ? 'Take photo' : 'Take a new photo',
+        text: photo == null ? Texts.takePhoto : Texts.takeNewPhoto,
         onPressed: _takePhoto,
       ),
       if (photo != null)
@@ -437,38 +431,28 @@ class _FlagScreenState extends State<FlagScreen> {
           padding: const EdgeInsets.symmetric(vertical: 16),
           child: Image.memory(photo, height: 240),
         ),
-      if (!_measuring &&
-          (_flag.hungLat == null || (accuracy ?? 0) > goodAccuracy))
-        _SmallButton(
-          text: 'I am at the flag: measure',
-          onPressed: _startMeasuring,
-        ),
       _SmallButton(
-        text: 'Correct the code',
+        text: Texts.correctCode,
         onPressed: () => setState(() {
           _code.text = _flag.code;
-          _measuring = false;
           _correcting = true;
         }),
       ),
-      _SmallButton(text: 'Not hung', onPressed: _notHung),
+      _SmallButton(text: Texts.notHung, onPressed: _notHung),
     ];
   }
 
   /// What GPS is doing now, and a button if the user must do something.
   List<Widget> _gpsParts() {
-    final problem = _gpsProblem;
-    final fix = _fix;
+    final problem = _me.problem;
+    final fix = _me.fix;
     final text = switch (problem) {
-      GpsProblem.off =>
-        'GPS is off. Until you turn it on, no position is saved.',
+      GpsProblem.off => '${Texts.gpsOff} ${Texts.noPositionSaved}',
       GpsProblem.notAllowed =>
-        'Lampion may not use GPS. Until you allow it, no position is saved.',
-      GpsProblem.notExact =>
-        'Turn on "precise location" for Lampion. Until then, no position is '
-            'saved.',
-      null when fix == null => 'GPS: searching...',
-      null => 'GPS: ±${fix!.accuracy.round()} m',
+        '${Texts.gpsNotAllowed} ${Texts.noPositionSaved}',
+      GpsProblem.notExact => '${Texts.gpsNotExact} ${Texts.noPositionSaved}',
+      null when fix == null => Texts.gpsSearching,
+      null => Texts.gps(fix!.accuracy.round()),
     };
     return [
       Text(text, style: const TextStyle(fontSize: 20)),
@@ -476,8 +460,8 @@ class _FlagScreenState extends State<FlagScreen> {
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: _SmallButton(
-            text: 'Open settings',
-            onPressed: () => _openSettings(problem),
+            text: Texts.openSettings,
+            onPressed: () => widget.gps.openSettings(problem),
           ),
         ),
     ];

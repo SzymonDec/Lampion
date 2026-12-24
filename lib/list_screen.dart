@@ -83,7 +83,7 @@ class FlagRow extends StatelessWidget {
                   ),
                   if (flag.note.isNotEmpty) Text(flag.note, style: normal),
                   if (hung && flag.hungLat == null)
-                    const Text('No position', style: normal),
+                    const Text(Texts.noPosition, style: normal),
                 ],
               ),
             ),

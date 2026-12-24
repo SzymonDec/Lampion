@@ -69,7 +69,7 @@ class Spot {
   Spot hang({required String code, required DateTime at, Fix? fix}) => _with(
     code: cleanCode(code),
     status: Status.hung,
-    hungAt: at.toIso8601String().substring(0, 19), // no parts of a second
+    hungAt: timeWithOffset(at),
     hungLat: fix?.lat,
     hungLon: fix?.lon,
     accuracy: fix?.accuracy,
@@ -146,6 +146,16 @@ class Fix {
   final double lat;
   final double lon;
   final double accuracy;
+}
+
+/// Local time and how far it is from UTC, such as 2027-01-15T07:10:05+01:00.
+String timeWithOffset(DateTime at, {Duration? offset}) {
+  offset ??= at.timeZoneOffset;
+  String two(int n) => n.toString().padLeft(2, '0');
+  final minutes = offset.inMinutes.abs();
+  final sign = offset.isNegative ? '-' : '+';
+  final local = at.toIso8601String().substring(0, 19); // no parts of a second
+  return '$local$sign${two(minutes ~/ 60)}:${two(minutes % 60)}';
 }
 
 /// Codes are saved in capitals, so that ab and AB count as the same.

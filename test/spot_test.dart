@@ -19,7 +19,11 @@ void main() {
     final hung = planned.hang(code: ' ab ', at: at, fix: near);
     expect(hung.code, 'AB');
     expect(hung.status, Status.hung);
-    expect(hung.hungAt, '2027-01-10T06:30:05');
+    expect(hung.hungAt, startsWith('2027-01-10T06:30:05'));
+    expect(
+      DateTime.parse(hung.hungAt).toLocal(),
+      DateTime(2027, 1, 10, 6, 30, 5),
+    );
     expect((hung.hungLat, hung.hungLon, hung.accuracy), (52.2, 19.7, 20));
   });
 
@@ -50,14 +54,26 @@ void main() {
   });
 
   test('correcting the code keeps the time and position', () {
-    final s = planned.hang(code: 'AB', at: at, fix: near).withCode('ac');
-    expect((s.code, s.hungAt, s.hungLat), ('AC', '2027-01-10T06:30:05', 52.2));
+    final hung = planned.hang(code: 'AB', at: at, fix: near);
+    final s = hung.withCode('ac');
+    expect((s.code, s.hungAt, s.hungLat), ('AC', hung.hungAt, 52.2));
   });
 
   test('a flag that is not hung after all is planned again', () {
     final s = planned.hang(code: 'AB', at: at, fix: near).notHung();
     expect((s.status, s.code, s.hungAt), (Status.planned, '', ''));
     expect((s.hungLat, s.hungLon, s.accuracy), (null, null, null));
+  });
+
+  test('writes the time with its offset', () {
+    String at(Duration offset) =>
+        timeWithOffset(DateTime(2027, 1, 15, 7, 10, 5, 999), offset: offset);
+    expect(at(const Duration(hours: 1)), '2027-01-15T07:10:05+01:00');
+    expect(at(Duration.zero), '2027-01-15T07:10:05+00:00');
+    expect(
+      at(-const Duration(hours: 3, minutes: 30)),
+      '2027-01-15T07:10:05-03:30',
+    );
   });
 
   test('finds a repeated code, but not on the flag itself', () {

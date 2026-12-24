@@ -41,19 +41,21 @@ class SpotStore {
       .openDatabase(
         _path,
         options: OpenDatabaseOptions(
-          version: 3,
+          version: 4,
           // Wait until each change is really written, in case the battery dies.
           onConfigure: (db) => db.execute('PRAGMA synchronous = FULL'),
           onCreate: (db, _) async {
             await _createSpots(db);
             await _createPhotos(db);
             await _addMap(db);
+            await _addHistory(db);
           },
-          // Version 1 had no photos, and version 2 had no map. The list and
-          // the photos stay as they are.
+          // Version 1 had no photos, version 2 no map and version 3 no
+          // history. The list and the photos stay as they are.
           onUpgrade: (db, old, _) async {
             if (old < 2) await _createPhotos(db);
             if (old < 3) await _addMap(db);
+            if (old < 4) await _addHistory(db);
           },
         ),
       );
@@ -82,11 +84,12 @@ class SpotStore {
   /// Changes one spot, for example `update(id, (s) => s.withCode('AB'))`.
   ///
   /// It reads the spot, changes it and saves it as one action, so nothing can
-  /// come in between.
+  /// come in between. What the spot was before goes to the history, and with
+  /// [removePhoto] its photo too. Nothing is really erased.
   Future<void> update(
     String id,
     Spot Function(Spot spot) change, {
-    bool deletePhoto = false,
+    bool removePhoto = false,
   }) async {
     final db = await _database;
     await db.transaction((action) async {
@@ -95,17 +98,47 @@ class SpotStore {
         where: 'id = ?',
         whereArgs: [id],
       );
-      final spot = change(_fromRow(rows.single));
-      await action.update(
-        'spots',
-        _toRow(spot),
-        where: 'id = ?',
-        whereArgs: [id],
-      );
-      if (deletePhoto) {
-        await action.delete('photos', where: 'spot_id = ?', whereArgs: [id]);
+      final before = _fromRow(rows.single);
+      final after = change(before);
+      if (!identical(after, before)) {
+        await action.insert('history', {
+          'spot_id': id,
+          'changed_at': timeWithOffset(DateTime.now()),
+          'before': jsonEncode(_toRow(before)),
+        });
+        await action.update(
+          'spots',
+          _toRow(after),
+          where: 'id = ?',
+          whereArgs: [id],
+        );
       }
+      if (removePhoto) await _movePhotoToHistory(action, id);
     });
+  }
+
+  /// What a spot was before each change, the oldest first.
+  Future<List<Spot>> history(String id) async {
+    final db = await _database;
+    final rows = await db.query(
+      'history',
+      where: 'spot_id = ?',
+      whereArgs: [id],
+      orderBy: 'number',
+    );
+    return [
+      for (final row in rows)
+        _fromRow((jsonDecode(row['before'] as String) as Map).cast()),
+    ];
+  }
+
+  Future<void> _movePhotoToHistory(Transaction action, String id) async {
+    await action.execute(
+      'INSERT INTO old_photos (spot_id, changed_at, jpeg) '
+      'SELECT spot_id, ?, jpeg FROM photos WHERE spot_id = ?',
+      [timeWithOffset(DateTime.now()), id],
+    );
+    await action.delete('photos', where: 'spot_id = ?', whereArgs: [id]);
   }
 
   /// The photo of a spot, or null.
@@ -120,15 +153,13 @@ class SpotStore {
     return rows.isEmpty ? null : rows.single['jpeg'] as Uint8List;
   }
 
-  /// Saves the photo of a spot, instead of an older one.
+  /// Saves the photo of a spot. An older one goes to the history.
   Future<void> savePhoto(String id, Uint8List jpeg) async {
     if (jpeg.length > maxPhotoBytes) throw const PhotoTooLargeException();
     final db = await _database;
     await db.transaction((action) async {
-      await action.insert('photos', {
-        'spot_id': id,
-        'jpeg': jpeg,
-      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      await _movePhotoToHistory(action, id);
+      await action.insert('photos', {'spot_id': id, 'jpeg': jpeg});
       await action.delete('photo_started');
     });
   }
@@ -233,6 +264,24 @@ Future<void> _addMap(Database db) async {
   await db.execute(
     'CREATE TABLE map (details TEXT NOT NULL, picture TEXT NOT NULL)',
   );
+}
+
+/// New in version 4: what spots and photos were before they were changed.
+Future<void> _addHistory(Database db) async {
+  await db.execute('''
+    CREATE TABLE history (
+      number INTEGER PRIMARY KEY,
+      spot_id TEXT NOT NULL,
+      changed_at TEXT NOT NULL,
+      before TEXT NOT NULL
+    )''');
+  await db.execute('''
+    CREATE TABLE old_photos (
+      number INTEGER PRIMARY KEY,
+      spot_id TEXT NOT NULL,
+      changed_at TEXT NOT NULL,
+      jpeg BLOB NOT NULL
+    )''');
 }
 
 Map<String, Object?> _toRow(Spot spot) => {

@@ -38,11 +38,11 @@ class FakeStore implements SpotStore {
   Future<void> update(
     String id,
     Spot Function(Spot spot) change, {
-    bool deletePhoto = false,
+    bool removePhoto = false,
   }) async {
     _save();
     saved = [for (final s in saved) s.id == id ? change(s) : s];
-    if (deletePhoto) photos.remove(id);
+    if (removePhoto) photos.remove(id);
   }
 
   @override

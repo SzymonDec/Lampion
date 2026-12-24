@@ -138,7 +138,7 @@ void main() {
     expect(await store.loadPhoto(start.id), [3]);
     expect(await store.startedPhoto(), isNull);
 
-    await store.update(start.id, (s) => s.notHung(), deletePhoto: true);
+    await store.update(start.id, (s) => s.notHung(), removePhoto: true);
     expect(await store.loadPhoto(start.id), isNull);
   });
 
@@ -198,7 +198,7 @@ void main() {
       'hung_at': '2027-01-10T06:30:00',
       'extra': '{"colour":"red"}',
     });
-    if (version == 2) {
+    if (version >= 2) {
       await db.execute(
         'CREATE TABLE photos (spot_id TEXT PRIMARY KEY, jpeg BLOB NOT NULL)',
       );
@@ -208,12 +208,19 @@ void main() {
         'jpeg': Uint8List.fromList([7, 8]),
       });
     }
+    if (version >= 3) {
+      await db.execute('ALTER TABLE spots ADD COLUMN moved_lat REAL');
+      await db.execute('ALTER TABLE spots ADD COLUMN moved_lon REAL');
+      await db.execute(
+        'CREATE TABLE map (details TEXT NOT NULL, picture TEXT NOT NULL)',
+      );
+    }
     await db.setVersion(version);
     await db.close();
     store = openStore();
   }
 
-  for (final version in [1, 2]) {
+  for (final version in [1, 2, 3]) {
     test('keeps what step $version of the app saved', () async {
       await store.load();
       await saveWithOldApp(version: version);
@@ -234,15 +241,62 @@ void main() {
         extra: {'colour': 'red'},
       );
       expect((await store.load()).map(values), [values(expected)]);
-      expect(await store.loadPhoto(expected.id), version == 2 ? [7, 8] : null);
+      expect(await store.loadPhoto(expected.id), version >= 2 ? [7, 8] : null);
 
       // The new parts work too.
       expect(await store.loadMap(), isNull);
       await store.savePhoto(expected.id, Uint8List.fromList([1]));
       await store.saveMap(map, Uint8List.fromList([1]));
       expect(await store.loadMap(), isNotNull);
+      await store.update(expected.id, (s) => s.withCode('EF'));
+      expect((await store.history(expected.id)).single.code, 'CD');
     });
   }
+
+  test('keeps what a spot was before each change', () async {
+    await store.saveNewList([start, hungFlag]);
+    await store.update(hungFlag.id, (s) => s.withCode('CD'));
+    await store.update(hungFlag.id, (s) => s.notHung());
+    // Nothing changes, so nothing is written.
+    await store.update(hungFlag.id, (s) => s);
+    await store.close();
+
+    store = openStore();
+    final before = await store.history(hungFlag.id);
+    expect(before.map((s) => s.code), ['AB', 'CD']);
+    expect(values(before.first), values(hungFlag));
+    expect(await store.history(start.id), isEmpty);
+    expect((await store.load()).last.status, Status.planned);
+  });
+
+  test('writes neither the change nor the history if one fails', () async {
+    await store.saveNewList([start, hungFlag]);
+    await expectLater(
+      store.update(hungFlag.id, (s) => throw Exception('stopped')),
+      throwsException,
+    );
+    expect(await store.history(hungFlag.id), isEmpty);
+    expect((await store.load()).map(values), [values(start), values(hungFlag)]);
+  });
+
+  test('keeps old photos', () async {
+    await store.saveNewList([start, hungFlag]);
+    for (final n in [1, 2]) {
+      await store.savePhoto(hungFlag.id, Uint8List.fromList([n]));
+    }
+    await store.update(hungFlag.id, (s) => s.notHung(), removePhoto: true);
+    expect(await store.loadPhoto(hungFlag.id), isNull);
+    await store.close();
+
+    final db = await databaseFactoryFfi.openDatabase('${folder.path}/test.db');
+    final old = await db.query('old_photos', orderBy: 'number');
+    await db.close();
+    expect(old.map((row) => row['jpeg']), [
+      [1],
+      [2],
+    ]);
+    store = openStore();
+  });
 
   List<String> pictures() => [
     for (final f in folder.listSync())
