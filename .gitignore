@@ -1,4 +1,6 @@
 # Miscellaneous
+/CLAUDE.md
+/docs/
 *.class
 *.log
 *.pyc

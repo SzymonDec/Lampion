@@ -1,0 +1,107 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:lampion/camera.dart';
+import 'package:lampion/gps.dart';
+import 'package:lampion/spot.dart';
+import 'package:lampion/spot_store.dart';
+
+/// Stands in for the database, which has its own tests.
+class FakeStore implements SpotStore {
+  List<Spot> saved = [];
+  Map<String, Uint8List> photos = {};
+  String? started;
+  bool loadFails = false;
+  bool saveFails = false;
+
+  void _save() {
+    if (saveFails) throw Exception('phone is full');
+  }
+
+  @override
+  Future<List<Spot>> load() async =>
+      loadFails ? throw Exception('broken') : saved;
+
+  @override
+  Future<void> saveNewList(List<Spot> spots) async {
+    _save();
+    if (saved.isNotEmpty) throw const ListExistsException();
+    saved = spots;
+  }
+
+  @override
+  Future<void> update(
+    String id,
+    Spot Function(Spot spot) change, {
+    bool deletePhoto = false,
+  }) async {
+    _save();
+    saved = [for (final s in saved) s.id == id ? change(s) : s];
+    if (deletePhoto) photos.remove(id);
+  }
+
+  @override
+  Future<Uint8List?> loadPhoto(String id) async => photos[id];
+
+  @override
+  Future<void> savePhoto(String id, Uint8List jpeg) async {
+    _save();
+    photos[id] = jpeg;
+    started = null;
+  }
+
+  @override
+  Future<void> startPhoto(String id) async => started = id;
+
+  @override
+  Future<String?> startedPhoto() async => started;
+
+  @override
+  Future<void> cancelPhoto() async => started = null;
+
+  @override
+  Future<void> close() async {}
+
+  // SpotStore has private parts that a test can't write.
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A GPS that measures only what the test tells it to.
+class FakeGps implements Gps {
+  GpsProblem? problem;
+  GpsProblem? openedSettings;
+  final _fixes = StreamController<Fix>.broadcast();
+
+  void measure(double lat, double lon, double accuracy) =>
+      _fixes.add(Fix(lat: lat, lon: lon, accuracy: accuracy));
+
+  @override
+  Future<GpsProblem?> check({required bool ask}) async => problem;
+
+  @override
+  Stream<Fix> watch() => _fixes.stream;
+
+  @override
+  Future<void> openSettings(GpsProblem problem) async =>
+      openedSettings = problem;
+}
+
+class FakeCamera implements Camera {
+  /// What the user photographs next, or null if they go back.
+  Uint8List? next;
+  Uint8List? lost;
+
+  @override
+  Future<Uint8List?> takePhoto() async => next;
+
+  @override
+  Future<Uint8List?> lostPhoto() async => lost;
+}
+
+/// The smallest picture there is: one pixel.
+final onePixel = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6'
+  'kgAAAABJRU5ErkJggg==',
+);

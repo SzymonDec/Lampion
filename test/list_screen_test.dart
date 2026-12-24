@@ -5,33 +5,9 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lampion/list_screen.dart';
 import 'package:lampion/spot.dart';
-import 'package:lampion/spot_store.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Stands in for the database, which has its own tests.
-class FakeStore implements SpotStore {
-  List<Spot> saved = [];
-  bool loadFails = false;
-  bool saveFails = false;
-
-  @override
-  Future<List<Spot>> load() async =>
-      loadFails ? throw Exception('broken') : saved;
-
-  @override
-  Future<void> saveNewList(List<Spot> spots) async {
-    if (saveFails) throw Exception('phone is full');
-    if (saved.isNotEmpty) throw const ListExistsException();
-    saved = spots;
-  }
-
-  @override
-  Future<void> close() async {}
-
-  // SpotStore has private parts that a test can't write.
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
+import 'fakes.dart';
 
 const savedFlag = Spot(id: 's0123456789a', name: 'S9', lat: 52.1, lon: 19.6);
 
@@ -71,7 +47,7 @@ void main() {
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Flags: 5'), findsOneWidget);
+    expect(find.text('Hung: 0 of 5'), findsOneWidget);
     for (final name in ['S1', 'S2', 'S3', 'S4', 'S5']) {
       expect(find.text(name), findsOneWidget);
     }
