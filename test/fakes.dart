@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:lampion/camera.dart';
+import 'package:lampion/event_map.dart';
 import 'package:lampion/gps.dart';
 import 'package:lampion/spot.dart';
 import 'package:lampion/spot_store.dart';
@@ -12,6 +14,8 @@ class FakeStore implements SpotStore {
   List<Spot> saved = [];
   Map<String, Uint8List> photos = {};
   String? started;
+  SavedMap? map;
+  bool mapFails = false;
   bool loadFails = false;
   bool saveFails = false;
 
@@ -34,11 +38,11 @@ class FakeStore implements SpotStore {
   Future<void> update(
     String id,
     Spot Function(Spot spot) change, {
-    bool deletePhoto = false,
+    bool removePhoto = false,
   }) async {
     _save();
     saved = [for (final s in saved) s.id == id ? change(s) : s];
-    if (deletePhoto) photos.remove(id);
+    if (removePhoto) photos.remove(id);
   }
 
   @override
@@ -61,6 +65,17 @@ class FakeStore implements SpotStore {
   Future<void> cancelPhoto() async => started = null;
 
   @override
+  Future<SavedMap?> loadMap() async =>
+      mapFails ? throw Exception('broken') : map;
+
+  @override
+  Future<void> saveMap(EventMap newMap, Uint8List jpeg) async {
+    _save();
+    map = (map: newMap, picture: File('${newMap.name}.jpg'));
+    mapFails = false;
+  }
+
+  @override
   Future<void> close() async {}
 
   // SpotStore has private parts that a test can't write.
@@ -73,6 +88,9 @@ class FakeGps implements Gps {
   GpsProblem? problem;
   GpsProblem? openedSettings;
   final _fixes = StreamController<Fix>.broadcast();
+
+  /// True while a screen is measuring.
+  bool get isMeasuring => _fixes.hasListener;
 
   void measure(double lat, double lon, double accuracy) =>
       _fixes.add(Fix(lat: lat, lon: lon, accuracy: accuracy));
@@ -105,3 +123,6 @@ final onePixel = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6'
   'kgAAAABJRU5ErkJggg==',
 );
+
+/// The example map, which is a made-up place.
+final exampleMap = readMap(File('examples/phone-map.json').readAsBytesSync());

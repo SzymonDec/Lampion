@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lampion/event_map.dart';
 import 'package:lampion/spot.dart';
 import 'package:lampion/spot_store.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -27,13 +28,27 @@ const hungFlag = Spot(
   hungLon: 19.7,
   accuracy: 4.5,
   hungAt: '2027-01-10T06:30:00',
+  movedLat: 52.3,
+  movedLon: 19.8,
   extra: {'colour': 'red'},
+);
+
+const map = EventMap(
+  name: 'made up',
+  width: 100,
+  height: 80,
+  metresPerPixel: 0.5,
+  lat0: 52.1,
+  lon0: 19.6,
+  x: [50, 100000, -20000.5, 3],
+  y: [40, -10000, -200000, 4],
 );
 
 /// Every value of a spot, so that two spots can be compared.
 List<Object?> values(Spot s) => [
   s.id, s.name, s.code, s.kind, s.person, s.status, s.lat, s.lon, //
-  s.note, s.hungLat, s.hungLon, s.accuracy, s.hungAt, s.extra,
+  s.note, s.hungLat, s.hungLon, s.accuracy, s.hungAt, //
+  s.movedLat, s.movedLon, s.extra,
 ];
 
 void main() {
@@ -123,7 +138,7 @@ void main() {
     expect(await store.loadPhoto(start.id), [3]);
     expect(await store.startedPhoto(), isNull);
 
-    await store.update(start.id, (s) => s.notHung(), deletePhoto: true);
+    await store.update(start.id, (s) => s.notHung(), removePhoto: true);
     expect(await store.loadPhoto(start.id), isNull);
   });
 
@@ -143,19 +158,178 @@ void main() {
     );
   });
 
-  test('keeps a list that was saved by step 1 of the app', () async {
-    await store.saveNewList([start, hungFlag]);
+  /// Makes a database exactly like an older version of the app did, with one
+  /// flag that hangs.
+  Future<void> saveWithOldApp({required int version}) async {
     await store.close();
-    // Make the database look like it did before there were photos.
+    File('${folder.path}/test.db').deleteSync();
     final db = await databaseFactoryFfi.openDatabase('${folder.path}/test.db');
-    await db.execute('DROP TABLE photos');
-    await db.execute('DROP TABLE photo_started');
-    await db.setVersion(1);
+    await db.execute('''
+      CREATE TABLE spots (
+        position INTEGER PRIMARY KEY,
+        id TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL,
+        code TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        person TEXT NOT NULL,
+        status TEXT NOT NULL,
+        lat REAL NOT NULL,
+        lon REAL NOT NULL,
+        note TEXT NOT NULL,
+        hung_lat REAL,
+        hung_lon REAL,
+        accuracy REAL,
+        hung_at TEXT NOT NULL,
+        extra TEXT NOT NULL
+      )''');
+    await db.insert('spots', {
+      'id': 's00000000003',
+      'name': 'S3',
+      'code': 'CD',
+      'kind': 'flag',
+      'person': 'Kasia',
+      'status': 'hung',
+      'lat': 52.1,
+      'lon': 19.6,
+      'note': 'ditch',
+      'hung_lat': 52.2,
+      'hung_lon': 19.7,
+      'accuracy': 4.5,
+      'hung_at': '2027-01-10T06:30:00',
+      'extra': '{"colour":"red"}',
+    });
+    if (version >= 2) {
+      await db.execute(
+        'CREATE TABLE photos (spot_id TEXT PRIMARY KEY, jpeg BLOB NOT NULL)',
+      );
+      await db.execute('CREATE TABLE photo_started (spot_id TEXT NOT NULL)');
+      await db.insert('photos', {
+        'spot_id': 's00000000003',
+        'jpeg': Uint8List.fromList([7, 8]),
+      });
+    }
+    if (version >= 3) {
+      await db.execute('ALTER TABLE spots ADD COLUMN moved_lat REAL');
+      await db.execute('ALTER TABLE spots ADD COLUMN moved_lon REAL');
+      await db.execute(
+        'CREATE TABLE map (details TEXT NOT NULL, picture TEXT NOT NULL)',
+      );
+    }
+    await db.setVersion(version);
     await db.close();
+    store = openStore();
+  }
+
+  for (final version in [1, 2, 3]) {
+    test('keeps what step $version of the app saved', () async {
+      await store.load();
+      await saveWithOldApp(version: version);
+
+      const expected = Spot(
+        id: 's00000000003',
+        name: 'S3',
+        code: 'CD',
+        person: 'Kasia',
+        status: Status.hung,
+        lat: 52.1,
+        lon: 19.6,
+        note: 'ditch',
+        hungLat: 52.2,
+        hungLon: 19.7,
+        accuracy: 4.5,
+        hungAt: '2027-01-10T06:30:00',
+        extra: {'colour': 'red'},
+      );
+      expect((await store.load()).map(values), [values(expected)]);
+      expect(await store.loadPhoto(expected.id), version >= 2 ? [7, 8] : null);
+
+      // The new parts work too.
+      expect(await store.loadMap(), isNull);
+      await store.savePhoto(expected.id, Uint8List.fromList([1]));
+      await store.saveMap(map, Uint8List.fromList([1]));
+      expect(await store.loadMap(), isNotNull);
+      await store.update(expected.id, (s) => s.withCode('EF'));
+      expect((await store.history(expected.id)).single.code, 'CD');
+    });
+  }
+
+  test('keeps what a spot was before each change', () async {
+    await store.saveNewList([start, hungFlag]);
+    await store.update(hungFlag.id, (s) => s.withCode('CD'));
+    await store.update(hungFlag.id, (s) => s.notHung());
+    // Nothing changes, so nothing is written.
+    await store.update(hungFlag.id, (s) => s);
+    await store.close();
 
     store = openStore();
+    final before = await store.history(hungFlag.id);
+    expect(before.map((s) => s.code), ['AB', 'CD']);
+    expect(values(before.first), values(hungFlag));
+    expect(await store.history(start.id), isEmpty);
+    expect((await store.load()).last.status, Status.planned);
+  });
+
+  test('writes neither the change nor the history if one fails', () async {
+    await store.saveNewList([start, hungFlag]);
+    await expectLater(
+      store.update(hungFlag.id, (s) => throw Exception('stopped')),
+      throwsException,
+    );
+    expect(await store.history(hungFlag.id), isEmpty);
     expect((await store.load()).map(values), [values(start), values(hungFlag)]);
-    await store.savePhoto(start.id, Uint8List.fromList([1]));
-    expect(await store.loadPhoto(start.id), [1]);
+  });
+
+  test('keeps old photos', () async {
+    await store.saveNewList([start, hungFlag]);
+    for (final n in [1, 2]) {
+      await store.savePhoto(hungFlag.id, Uint8List.fromList([n]));
+    }
+    await store.update(hungFlag.id, (s) => s.notHung(), removePhoto: true);
+    expect(await store.loadPhoto(hungFlag.id), isNull);
+    await store.close();
+
+    final db = await databaseFactoryFfi.openDatabase('${folder.path}/test.db');
+    final old = await db.query('old_photos', orderBy: 'number');
+    await db.close();
+    expect(old.map((row) => row['jpeg']), [
+      [1],
+      [2],
+    ]);
+    store = openStore();
+  });
+
+  List<String> pictures() => [
+    for (final f in folder.listSync())
+      if (f.path.endsWith('.jpg')) f.uri.pathSegments.last,
+  ];
+
+  test('keeps the map after a restart', () async {
+    expect(await store.loadMap(), isNull);
+    await store.saveNewList([start, hungFlag]);
+    await store.saveMap(map, Uint8List.fromList([1, 2, 3]));
+    await store.close();
+
+    store = openStore();
+    final saved = (await store.loadMap())!;
+    expect(saved.map.toJson(), map.toJson());
+    expect(saved.picture.readAsBytesSync(), [1, 2, 3]);
+  });
+
+  test('a new map replaces the old one, and the flags stay', () async {
+    await store.saveNewList([start, hungFlag]);
+    await store.saveMap(map, Uint8List.fromList([1]));
+    await store.saveMap(map, Uint8List.fromList([2]));
+
+    expect((await store.loadMap())!.picture.readAsBytesSync(), [2]);
+    expect(pictures(), hasLength(1));
+    expect((await store.load()).map(values), [values(start), values(hungFlag)]);
+  });
+
+  test('says when the map picture is gone, and takes a new one', () async {
+    await store.saveMap(map, Uint8List.fromList([1]));
+    (await store.loadMap())!.picture.deleteSync();
+    await expectLater(store.loadMap(), throwsA(isA<FileSystemException>()));
+    await store.saveMap(map, Uint8List.fromList([2]));
+    expect(await store.loadMap(), isNotNull);
   });
 }

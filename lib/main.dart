@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'list_screen.dart';
+import 'map_screen.dart';
 import 'spot_store.dart';
 
 void main() {
@@ -22,7 +22,7 @@ class MainApp extends StatelessWidget {
         colorSchemeSeed: Colors.orange,
         brightness: Brightness.dark,
       ),
-      home: ListScreen(store: store),
+      home: MapScreen(store: store),
     );
   }
 }

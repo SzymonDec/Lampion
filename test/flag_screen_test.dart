@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lampion/gps.dart';
-import 'package:lampion/list_screen.dart';
+import 'package:lampion/map_screen.dart';
 import 'package:lampion/spot.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -26,9 +26,11 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        home: ListScreen(store: store, gps: gps, camera: camera),
+        home: MapScreen(store: store, gps: gps, camera: camera),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('List'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(name));
     await tester.pumpAndSettle();
@@ -61,15 +63,22 @@ void main() {
       ('AB', Status.hung, 52.2, 6),
     );
     expect(DateTime.now().difference(DateTime.parse(s.hungAt)).inMinutes, 0);
-    expect(find.textContaining('Stay by the flag'), findsNothing);
+    expect(find.textContaining('Stand still'), findsNothing);
 
-    await tap(tester, 'Back to list');
+    await tap(tester, 'Back');
     expect(find.text('Hung: 1 of 2'), findsOneWidget);
     expect(find.text('AB'), findsOneWidget);
     // Positions after leaving must not change the flag.
     await measure(tester, 52.9, 1);
     expect(store.saved.first.hungLat, 52.2);
   });
+
+  /// Is Lampion still looking for a better position?
+  void expectImproving(bool yes) => expect(
+    find.text('Stand still for a better position'),
+    yes ? findsOneWidget : findsNothing,
+  );
+  const again = 'I am at the flag: measure again';
 
   testWidgets('saves at once without GPS, and adds the position later', (
     tester,
@@ -78,31 +87,84 @@ void main() {
     await hang(tester, 'AB');
     expect(store.saved.first.status, Status.hung);
     expect(store.saved.first.hungLat, isNull);
-    expect(find.textContaining('Stay by the flag'), findsOneWidget);
+    expect(find.text('No position'), findsOneWidget);
+    expectImproving(true);
 
     await measure(tester, 52.2, 40);
     expect(store.saved.first.accuracy, 40);
-    expect(find.textContaining('Stay by the flag'), findsOneWidget);
+    expectImproving(true);
+
+    // A worse position changes nothing.
+    await measure(tester, 52.5, 60);
+    expect(store.saved.first.hungLat, 52.2);
 
     await measure(tester, 52.3, 8);
     expect(store.saved.first.accuracy, 8);
-    expect(find.textContaining('Stay by the flag'), findsNothing);
+    expectImproving(false);
 
     // It is good enough now, so it doesn't change any more.
     await measure(tester, 52.4, 2);
     expect(store.saved.first.hungLat, 52.3);
   });
 
-  testWidgets('stops looking for a better position after a minute', (
+  testWidgets('uses the best position of the last 10 seconds', (tester) async {
+    await open(tester);
+    await measure(tester, 52.6, 2);
+    await tester.pump(const Duration(seconds: 6));
+    await measure(tester, 52.2, 5);
+    await tester.pump(const Duration(seconds: 5));
+    await measure(tester, 52.3, 12);
+    // The first one is 11 seconds old: we may have been somewhere else.
+    await hang(tester, 'AB');
+    expect((store.saved.first.hungLat, store.saved.first.accuracy), (52.2, 5));
+  });
+
+  testWidgets('stops looking for a better position after 15 seconds', (
     tester,
   ) async {
     await open(tester);
     await measure(tester, 52.2, 40);
     await hang(tester, 'AB');
-    await tester.pump(const Duration(seconds: 61));
+    await tester.pump(const Duration(seconds: 13));
+    await measure(tester, 52.3, 30);
+    expect(store.saved.first.hungLat, 52.3);
+    await tester.pump(const Duration(seconds: 3));
+    expectImproving(false);
+    await measure(tester, 52.9, 3);
+    expect(store.saved.first.hungLat, 52.3);
+    expect(find.text(again), findsOneWidget);
+  });
+
+  testWidgets('stops looking for a better position when I tap anything', (
+    tester,
+  ) async {
+    await open(tester);
+    await measure(tester, 52.2, 40);
+    await hang(tester, 'AB');
+    expectImproving(true);
+    await tester.tapAt(tester.getCenter(find.text('AB')));
+    await tester.pumpAndSettle();
+    expectImproving(false);
     await measure(tester, 52.9, 3);
     expect(store.saved.first.hungLat, 52.2);
-    expect(find.text('I am at the flag: measure'), findsOneWidget);
+  });
+
+  testWidgets('measures again only when I ask', (tester) async {
+    await open(tester);
+    await hang(tester, 'AB');
+    await tester.pump(const Duration(seconds: 16));
+    await measure(tester, 52.9, 3);
+    expect(store.saved.first.hungLat, isNull);
+    await tester.pump(const Duration(seconds: 11));
+
+    // The first position may take longer than 15 seconds.
+    await tap(tester, again);
+    await tester.pump(const Duration(seconds: 40));
+    await measure(tester, 52.2, 30);
+    expect(store.saved.first.hungLat, 52.2);
+    await tester.pump(const Duration(seconds: 16));
+    await measure(tester, 52.8, 3);
+    expect(store.saved.first.hungLat, 52.2);
   });
 
   testWidgets('does not use a position from another place after a pause', (
@@ -123,10 +185,29 @@ void main() {
     await tester.pumpAndSettle();
     await measure(tester, 52.9, 3);
     expect(store.saved.first.hungLat, isNull);
+  });
 
-    await tap(tester, 'I am at the flag: measure');
-    await measure(tester, 52.2, 3);
-    expect(store.saved.first.hungLat, 52.2);
+  testWidgets('shows the time of a flag, saved with or without offset', (
+    tester,
+  ) async {
+    final at = DateTime(2027, 1, 10, 6, 5);
+    store.saved = [
+      spot(1).hang(code: 'AB', at: at),
+      Spot(
+        id: 's2',
+        name: 'S2',
+        lat: 52.1,
+        lon: 19.6,
+        code: 'CD',
+        status: Status.hung,
+        hungAt: at.toIso8601String().substring(0, 19),
+      ),
+    ];
+    await open(tester);
+    expect(find.text('Saved, hung at 06:05'), findsOneWidget);
+    await tap(tester, 'Back');
+    await tap(tester, 'S2');
+    expect(find.text('Saved, hung at 06:05'), findsOneWidget);
   });
 
   testWidgets('does not use a position that is too old', (tester) async {
@@ -146,7 +227,7 @@ void main() {
     expect(store.saved.first.status, Status.hung);
     await tap(tester, 'Open settings');
     expect(gps.openedSettings, GpsProblem.off);
-    await tap(tester, 'Back to list');
+    await tap(tester, 'Back');
     expect(find.text('No position'), findsOneWidget);
   });
 
@@ -203,13 +284,17 @@ void main() {
     expect(store.photos.keys, ['s1']);
 
     await tap(tester, 'Not hung');
+    expect(find.textContaining('keeps them in its history'), findsOneWidget);
     await tap(tester, 'Keep');
     expect(store.saved.first.status, Status.hung);
 
     await tap(tester, 'Not hung');
-    await tap(tester, 'Delete them');
+    await tap(tester, 'Yes, not hung');
     expect(store.saved.first.status, Status.planned);
     expect(store.photos, isEmpty);
+    // It can be hung again.
+    await hang(tester, 'AC');
+    expect(store.saved.first.code, 'AC');
   });
 
   testWidgets('does nothing when no photo is taken', (tester) async {
@@ -227,7 +312,7 @@ void main() {
     camera.lost = onePixel;
     await tester.pumpWidget(
       MaterialApp(
-        home: ListScreen(store: store, gps: gps, camera: camera),
+        home: MapScreen(store: store, gps: gps, camera: camera),
       ),
     );
     await tester.pumpAndSettle();

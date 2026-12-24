@@ -1,6 +1,10 @@
 # Miscellaneous
 /CLAUDE.md
 /docs/
+/tools/
+/Lampion.bat
+/dist/
+*.autosave
 *.class
 *.log
 *.pyc
