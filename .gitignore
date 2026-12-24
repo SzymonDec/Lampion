@@ -4,6 +4,7 @@
 /tools/
 /Lampion.bat
 /dist/
+*.autosave
 *.class
 *.log
 *.pyc
