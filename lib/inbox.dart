@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 
 /// Files that the user taps or shares in another app, such as WhatsApp. The
-/// other half is MainActivity.kt. Tests use a pretend one instead.
+/// other half is OpenActivity.kt. Tests use a pretend one instead.
 class Inbox {
   const Inbox();
 
