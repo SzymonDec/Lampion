@@ -132,7 +132,12 @@ class _MapScreenState extends State<MapScreen> {
       });
     } catch (e) {
       debugPrint('Could not read the saved map: $e');
-      if (mounted) setState(() => _mapFailed = true);
+      if (!mounted) return;
+      setState(() {
+        // The old map may belong to another event.
+        _map = null;
+        _mapFailed = true;
+      });
     }
   }
 
@@ -280,6 +285,8 @@ class _MapScreenState extends State<MapScreen> {
   /// Shows the event that is open now. It may be another one than before.
   Future<void> _loadEvent() async {
     _chosenId = null;
+    // An old "Undo" would put the old flag back over the new list.
+    if (mounted) ScaffoldMessenger.of(context).clearSnackBars();
     await _loadSpots();
     await _loadMap();
   }

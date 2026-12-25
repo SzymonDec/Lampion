@@ -31,7 +31,12 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(
       MaterialApp(
-        home: MapScreen(store: store, gps: gps, camera: FakeCamera()),
+        home: MapScreen(
+          store: store,
+          gps: gps,
+          camera: FakeCamera(),
+          pickFiles: () async => [File('examples/spots.csv').readAsBytesSync()],
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -131,6 +136,19 @@ void main() {
       await drag(tester, const Offset(60, 0));
       await tap(tester, 'Set here');
       await tap(tester, 'List');
+      expect(find.text('Undo'), findsNothing);
+    });
+
+    testWidgets('"Undo" goes away when I open a newer list', (tester) async {
+      await startApp(tester);
+      await openMove(tester, '(3)');
+      await drag(tester, const Offset(60, 40));
+      await tap(tester, 'Set here');
+      expect(find.text('Undo'), findsOneWidget);
+      await tester.tap(find.byType(PopupMenuButton<void>));
+      await tester.pumpAndSettle();
+      await tap(tester, 'Open map and list');
+      await tap(tester, 'OK');
       expect(find.text('Undo'), findsNothing);
     });
 

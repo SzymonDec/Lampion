@@ -212,6 +212,21 @@ void main() {
       expect(find.byType(FlagMark), findsNWidgets(7));
     });
 
+    testWidgets('never shows the old map if the map of this event is broken', (
+      tester,
+    ) async {
+      store.others.add((
+        spots: [const Spot(id: 'sfar', name: '1', lat: 50.1, lon: 20.6)],
+        map: null,
+      ));
+      await showExample(tester);
+      expect(find.byType(MapView), findsOneWidget);
+      await menu(tester, 'Events');
+      store.mapFails = true;
+      await tap(tester, 'Event without a map');
+      expect(find.byType(MapView), findsNothing);
+    });
+
     testWidgets('a map of another event is refused if it comes alone', (
       tester,
     ) async {
