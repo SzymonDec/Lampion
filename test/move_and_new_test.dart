@@ -108,7 +108,7 @@ void main() {
       expect(find.text('${metres.round()} m from the plan'), findsOneWidget);
       expect(spot('S3').movedLat, isNull, reason: 'nothing is saved yet');
 
-      await tap(tester, 'Set here');
+      await tap(tester, 'Put the flag here');
       expect(between(spot('S3').place, place), lessThan(0.1));
       expect((spot('S3').lat, spot('S3').lon), (52.0995, 19.5982));
       expect(find.text('(3) moved ${metres.round()} m'), findsOneWidget);
@@ -122,7 +122,7 @@ void main() {
       await startApp(tester);
       await openMove(tester, '(3)');
       await drag(tester, const Offset(60, 0));
-      await tap(tester, 'Set here');
+      await tap(tester, 'Put the flag here');
       await tester.pump(const Duration(seconds: 9));
       expect(find.text('Undo'), findsOneWidget);
       await tester.pump(const Duration(seconds: 2));
@@ -135,7 +135,7 @@ void main() {
       await startApp(tester);
       await openMove(tester, '(3)');
       await drag(tester, const Offset(60, 0));
-      await tap(tester, 'Set here');
+      await tap(tester, 'Put the flag here');
       await tap(tester, 'List');
       expect(find.text('Undo'), findsNothing);
     });
@@ -144,7 +144,7 @@ void main() {
       await startApp(tester);
       await openMove(tester, '(3)');
       await drag(tester, const Offset(60, 40));
-      await tap(tester, 'Set here');
+      await tap(tester, 'Put the flag here');
       expect(find.text('Undo'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.arrow_drop_down));
       await tester.pumpAndSettle();
@@ -161,7 +161,7 @@ void main() {
       await startApp(tester);
       await openMove(tester, '(3)');
       await drag(tester, const Offset(60, 0));
-      await tap(tester, 'Set here');
+      await tap(tester, 'Put the flag here');
       expect(spot('S3').place, isNot(first));
       await tap(tester, 'Undo');
       expect(spot('S3').place, first);
@@ -175,7 +175,7 @@ void main() {
       await drag(tester, const Offset(60, 0));
       await tap(tester, 'Cancel');
       await openMove(tester, '(3)');
-      await tap(tester, 'Set here');
+      await tap(tester, 'Put the flag here');
       expect(spot('S3').movedLat, isNull);
       expect(find.text('Undo'), findsNothing);
     });
@@ -195,7 +195,7 @@ void main() {
       expect(between(cross(tester), me), lessThan(0.1));
       await measure(tester, 52.1003, 19.5985);
       expect(between(cross(tester), me), lessThan(0.1));
-      await tap(tester, 'Set here');
+      await tap(tester, 'Put the flag here');
       expect(between(spot('S3').place, me), lessThan(0.1));
     });
 
@@ -217,7 +217,7 @@ void main() {
       expect(find.text('Back to the planned place'), findsNothing);
       await tap(tester, 'Move');
       await drag(tester, const Offset(60, 0));
-      await tap(tester, 'Set here');
+      await tap(tester, 'Put the flag here');
       expect((spot('S3').code, spot('S3').hungLat), ('AB', 52.0996));
 
       await tap(tester, 'List');
@@ -240,12 +240,12 @@ void main() {
       await drag(tester, const Offset(60, 0));
       final place = cross(tester);
       store.saveFails = true;
-      await tap(tester, 'Set here');
+      await tap(tester, 'Put the flag here');
       expect(find.text('NOT saved'), findsOneWidget);
       await tap(tester, 'OK');
       expect(find.text('Move (3)'), findsOneWidget);
       store.saveFails = false;
-      await tap(tester, 'Set here');
+      await tap(tester, 'Put the flag here');
       expect(between(spot('S3').place, place), lessThan(0.1));
     });
   });
@@ -607,7 +607,7 @@ void main() {
       await tap(tester, '(3)');
       expect(find.text('AB'), findsOneWidget);
       expect(spot('S3').status, Status.planned);
-      await tap(tester, 'Hung');
+      await tap(tester, 'I hung it');
       expect(spot('S3').code, 'AB');
       expect(store.drafts, isEmpty);
     });

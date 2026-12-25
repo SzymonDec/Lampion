@@ -190,7 +190,7 @@ void main() {
       tester,
     ) async {
       await openFiles(tester, [utf8.encode('{"name": 1}'), listFile]);
-      expect(find.textContaining('not a map'), findsOneWidget);
+      expect(find.textContaining('not a Lampion file'), findsOneWidget);
       await tap(tester, 'OK');
       expect(find.text('Hung: 0 of 5'), findsOneWidget);
     });
@@ -238,7 +238,7 @@ void main() {
     testWidgets('says when it made new ids', (tester) async {
       await openFiles(tester, [utf8.encode('name,lat,lon\nS1,52.1,19.6')]);
       await tap(tester, 'OK'); // these were flags, not a map
-      expect(find.text('New ids'), findsOneWidget);
+      expect(find.textContaining('not made by Lampion'), findsOneWidget);
     });
 
     testWidgets('explains a bad file and lets me try again', (tester) async {
@@ -569,7 +569,7 @@ void main() {
       expect(find.text('Not hung yet, 68 m from you'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField), 'ab');
-      await tap(tester, 'Hung');
+      await tap(tester, 'I hung it');
       await tap(tester, 'Back');
       expect(find.text('Hung: 1 of 5'), findsOneWidget);
       final s3 = mark(idOf('S3'));

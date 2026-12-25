@@ -84,7 +84,7 @@ class _MoveScreenState extends State<MoveScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      await showMessage(context, Texts.flagNotSaved, '$e');
+      await showMessage(context, Texts.flagNotSaved, Texts.tryAgain(e));
     }
   }
 

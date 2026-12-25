@@ -144,7 +144,7 @@ MapFile readMap(List<int> bytes) {
     throw const MapFileException(Texts.mapNotComplete);
   }
   if (json is! Map<String, Object?> || !json.containsKey('lampion_map')) {
-    throw const MapFileException(Texts.notALampionMap);
+    throw const MapFileException(Texts.notALampionFile);
   }
   if (json['lampion_map'] != 1) {
     throw const MapFileException(Texts.mapTooNew);

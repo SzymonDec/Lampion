@@ -319,7 +319,9 @@ class _FlagScreenState extends State<FlagScreen> {
       await widget.store.savePhoto(_flag.id, photo);
       await _loadPhoto();
     } catch (e) {
-      if (mounted) await showMessage(context, Texts.thisPhotoNotSaved, '$e');
+      if (mounted) {
+        await showMessage(context, Texts.thisPhotoNotSaved, Texts.tryAgain(e));
+      }
     } finally {
       _takingPhoto = false;
     }

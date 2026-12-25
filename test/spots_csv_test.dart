@@ -113,9 +113,9 @@ void main() {
   });
 
   test('explains what is wrong with a file', () {
-    expectProblem('', 'empty');
-    expectProblem('name,lat,lon\n', 'no spots');
-    expectProblem('name,lat\nS1,52.1', 'no column called lon');
+    expectProblem('', 'not a Lampion file');
+    expectProblem('name,lat,lon\n', 'no flags');
+    expectProblem('name,lat\nS1,52.1', 'not a Lampion file');
     expectProblem('name,lat,lon,lat\nS1,52.1,19.6,52.1', 'two columns');
     expectProblem('name,lat,lon\n,52.1,19.6', 'Line 2: the spot has no name');
     expectProblem('name,lat,lon\nS1,,19.6', 'lat or lon is missing');

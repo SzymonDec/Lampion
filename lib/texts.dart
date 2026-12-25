@@ -1,7 +1,7 @@
 import 'spot.dart';
 
 /// The texts that the user sees, in one place, so that the app can be
-/// translated later. Only the messages about a bad list are still in
+/// translated later. Only the details about a mistake in a list are still in
 /// spots_csv.dart.
 abstract final class Texts {
   // Opening files
@@ -28,8 +28,16 @@ abstract final class Texts {
   static const notFlagsText =
       'That is all right: the map is loaded. The flags did not change.';
   static const opening = 'Opening...';
-  static const fileProblem = 'This file has a problem';
-  static const notSaved = 'The file could not be opened and saved';
+  static const fileProblem = 'This file can\'t be used';
+  static const notSaved = 'The file was NOT loaded';
+  static const notALampionFile =
+      'This is not a Lampion file. Ask for it again.';
+  static const noFlagsInFile = 'There are no flags in this file.';
+  static String mistakeInList(String mistake) =>
+      'The list has a mistake. Show this to the person who sent it:\n\n$mistake';
+  static String tryAgain(Object error) =>
+      'Try again. If it happens again, restart the phone. If that does not '
+      'help, show this to the organiser:\n\n$error';
   static const twoEvents =
       'This list has flags from two events. Nothing was changed.';
   static const otherEvent = 'Another event';
@@ -51,12 +59,13 @@ abstract final class Texts {
   ].join('\n\n');
   static String _names(List<Spot> spots) =>
       spots.map((s) => s.label).join(', ');
-  static const newIds = 'New ids';
-  static String newIdsText(int n) =>
-      '$n spots had no id, so this phone made new ones. If several phones '
-      'will use this list, add the ids on the laptop first.';
+  static const newIds = 'You can use this list, but...';
+  static const newIdsText =
+      'It was not made by Lampion on the laptop. If several people hang flags, '
+      'their lists can\'t be put together later. Ask for a file from Lampion.';
   static const wrongMap = 'Is this the right map?';
-  static const wrongMapText = 'None of your flags are on it.';
+  static const wrongMapText =
+      'None of your flags are on it. Ask for the map and the flags again.';
   static const anotherMap = 'This map shows another place';
   static String mapOfNewEvent(String open) =>
       'None of the flags of "$open" are on it. Do you want to start a new '
@@ -66,15 +75,15 @@ abstract final class Texts {
       'there? "$open" stays on the phone.';
   static const openEvent = 'Open it';
   static const mapWaits =
-      'The map was not opened, because the list has a problem.';
+      'The map was not loaded, because the list has a problem. Ask for both '
+      'again.';
 
   // Problems with the map file
-  static const notALampionMap = 'This is not a map made by Lampion.';
-  static const mapTooNew = 'This map needs a newer version of the app.';
+  static const mapTooNew =
+      'This map needs a newer Lampion. Install the new version first.';
   static const mapNotComplete =
-      'This map file is not complete. Send it to the phone again.';
-  static const mapDamaged =
-      'This map file is damaged. Make it again on the laptop.';
+      'Only a part of this file arrived. Ask for it again.';
+  static const mapDamaged = 'This map file is damaged. Ask for a new one.';
 
   // Reading what is saved
   static const listNotRead =
@@ -82,7 +91,7 @@ abstract final class Texts {
       'Close the app and open it again.';
   static const mapNotRead =
       'The saved map could not be read. Your flags are safe. '
-      'Open the map file again.';
+      'Tap "$loadMap" and choose the map again.';
 
   // Sending the list
   static const send = 'Send the list';
@@ -106,7 +115,7 @@ abstract final class Texts {
   static const startNewEvent = 'Start a new event';
   static String loadFor(String event) => 'Load a file for "$event":';
   static const noName = 'Event without a map';
-  static const open = 'Open now';
+  static const open = '✔ Open now';
   static const changesNotSent = 'Not sent yet';
   static const delete = 'Delete';
   static String deleteTitle(String name) => 'Delete $name?';
@@ -128,7 +137,7 @@ abstract final class Texts {
   static const outside = 'You are outside this map.';
   static String accuracy(int metres) => 'Your position: ±$metres m';
   static const gpsOff = 'GPS is off.';
-  static const gpsNotAllowed = 'Lampion may not use GPS.';
+  static const gpsNotAllowed = 'Lampion is not allowed to use GPS.';
   static const gpsNotExact = 'Turn on "precise location" for Lampion.';
   static const settings = 'Settings';
   static const whichFlag = 'Which flag?';
@@ -139,7 +148,7 @@ abstract final class Texts {
   static String moving(String name) => 'Move $name';
   static String fromPlan(double metres) => '${distance(metres)} from the plan';
   static const useMyPosition = 'Use my position';
-  static const setHere = 'Set here';
+  static const setHere = 'Put the flag here';
   static const crossOutside = 'The cross is outside the map.';
   static String moved(String name, double metres) =>
       '$name moved ${distance(metres)}';
@@ -190,7 +199,7 @@ abstract final class Texts {
   static String away(double metres) => '${distance(metres)} from you';
   static const back = 'Back';
   static const code = 'Code on the flag';
-  static const hang = 'Hung';
+  static const hang = 'I hung it';
   static const saveCode = 'Save code';
   static const cancel = 'Cancel';
   static const noCode = 'No code';

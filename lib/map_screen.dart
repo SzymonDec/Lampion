@@ -185,7 +185,7 @@ class _MapScreenState extends State<MapScreen> {
       await _showMessage(Texts.photoSaved, Texts.photoSavedText(name));
     } catch (e) {
       debugPrint('Could not save the lost photo: $e');
-      await _showMessage(Texts.photoNotSaved, '$e');
+      await _showMessage(Texts.photoNotSaved, Texts.tryAgain(e));
     }
   }
 
@@ -215,7 +215,7 @@ class _MapScreenState extends State<MapScreen> {
     try {
       _arrived = await widget.inbox.take() ?? _arrived;
     } catch (e) {
-      await _showMessage(Texts.notSaved, '$e');
+      await _showMessage(Texts.notSaved, Texts.tryAgain(e));
     }
     final file = _arrived;
     // If the app is busy, it comes back here when it is ready.
@@ -271,12 +271,16 @@ class _MapScreenState extends State<MapScreen> {
         }
       }
     } catch (e) {
-      messages.add((Texts.notSaved, '$e'));
+      messages.add((Texts.notSaved, Texts.tryAgain(e)));
     }
     if (!mounted) return;
     setState(() => _opening = false);
     unawaited(_watchMe(ask: true));
-    if (wanted != null && loaded.isNotEmpty && !loaded.contains(wanted)) {
+    final failed = messages.any((m) => m.$1 == Texts.fileProblem);
+    if (wanted != null &&
+        !failed &&
+        loaded.isNotEmpty &&
+        !loaded.contains(wanted)) {
       final isMap = wanted == FileKind.map;
       messages.insert(0, (
         isMap ? Texts.notAMap : Texts.notFlags,
@@ -306,7 +310,7 @@ class _MapScreenState extends State<MapScreen> {
     } on MapFileException catch (e) {
       messages.add((Texts.fileProblem, e.message));
     } catch (e) {
-      messages.add((Texts.notSaved, '$e'));
+      messages.add((Texts.notSaved, Texts.tryAgain(e)));
     }
     return false;
   }
@@ -340,12 +344,15 @@ class _MapScreenState extends State<MapScreen> {
       );
       if (!sure) return false;
     }
+    final hadFlags = _flags.isNotEmpty;
     final (:merged, :another) = await widget.store.saveList(file.spots);
     await _loadEvent();
     if (file.newIds > 0) {
-      messages.add((Texts.newIds, Texts.newIdsText(file.newIds)));
+      messages.add((Texts.newIds, Texts.newIdsText));
     }
-    if (another) messages.add((Texts.otherEvent, Texts.otherEventText));
+    if (another && hadFlags) {
+      messages.add((Texts.otherEvent, Texts.otherEventText));
+    }
     final (:spots, :added, :removed, :movedByBoth) = merged;
     if (added < spots.length || removed.isNotEmpty) {
       messages.add((
@@ -437,7 +444,7 @@ class _MapScreenState extends State<MapScreen> {
         _showShortly(choice.share ? Texts.checkSent : Texts.savedAs(name));
       }
     } catch (e) {
-      await _showMessage(Texts.notSent, '$e');
+      await _showMessage(Texts.notSent, Texts.tryAgain(e));
     }
   }
 
@@ -608,7 +615,7 @@ class _MapScreenState extends State<MapScreen> {
     try {
       await undo();
     } catch (e) {
-      await _showMessage(Texts.notUndone, '$e');
+      await _showMessage(Texts.notUndone, Texts.tryAgain(e));
     }
     await _loadSpots();
   }
@@ -753,6 +760,7 @@ class _MapScreenState extends State<MapScreen> {
               children: [
                 Text(
                   _eventName,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 22,
@@ -760,7 +768,13 @@ class _MapScreenState extends State<MapScreen> {
                   ),
                 ),
                 if (_flags.isNotEmpty)
-                  Text(hungText(_flags), style: const TextStyle(fontSize: 18)),
+                  // Large text on a small phone must still fit in one line.
+                  FittedBox(
+                    child: Text(
+                      hungText(_flags),
+                      style: const TextStyle(fontSize: 18),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -868,9 +882,13 @@ class _NextStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-    child: Text(
-      text,
-      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+    // It is large already. Even larger would leave no room for the map.
+    child: MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: Text(
+        text,
+        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+      ),
     ),
   );
 }

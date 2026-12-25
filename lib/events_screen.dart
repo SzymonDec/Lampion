@@ -68,7 +68,9 @@ class _EventsScreenState extends State<EventsScreen> {
     try {
       await widget.store.deleteEvent(event.id);
     } catch (e) {
-      if (mounted) await showMessage(context, Texts.notDeleted, '$e');
+      if (mounted) {
+        await showMessage(context, Texts.notDeleted, Texts.tryAgain(e));
+      }
     }
     await _load();
   }
@@ -81,7 +83,11 @@ class _EventsScreenState extends State<EventsScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text(Texts.events)),
-    bottomNavigationBar: SafeArea(child: _loadFiles()),
+    // Large already. Even larger would leave no room for the events.
+    bottomNavigationBar: MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: SafeArea(child: _loadFiles()),
+    ),
     body: SafeArea(
       child: ListView.separated(
         itemCount: _events.length,

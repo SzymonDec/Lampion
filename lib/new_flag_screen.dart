@@ -192,7 +192,9 @@ class _NewFlagScreenState extends State<NewFlagScreen> {
       if (saved != null && mounted) Navigator.pop(context, saved);
     } catch (e) {
       _finished = false;
-      if (mounted) await showMessage(context, Texts.flagNotSaved, '$e');
+      if (mounted) {
+        await showMessage(context, Texts.flagNotSaved, Texts.tryAgain(e));
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

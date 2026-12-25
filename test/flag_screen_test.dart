@@ -48,7 +48,7 @@ void main() {
 
   Future<void> hang(WidgetTester tester, String code) async {
     await tester.enterText(find.byType(TextField), code);
-    await tap(tester, 'Hung');
+    await tap(tester, 'I hung it');
   }
 
   testWidgets('hangs a flag with a good position', (tester) async {
@@ -242,7 +242,7 @@ void main() {
     await tap(tester, 'Change it');
     expect(store.saved.first.status, Status.planned);
 
-    await tap(tester, 'Hung');
+    await tap(tester, 'I hung it');
     await tap(tester, 'Use it anyway');
     expect(store.saved.first.code, 'AB');
   });
@@ -262,7 +262,7 @@ void main() {
     await tap(tester, 'OK');
     // The code is still there, to try again.
     store.saveFails = false;
-    await tap(tester, 'Hung');
+    await tap(tester, 'I hung it');
     expect(store.saved.first.code, 'AB');
   });
 

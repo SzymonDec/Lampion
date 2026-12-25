@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'spot.dart';
+import 'texts.dart';
 
 /// The columns Lampion knows. Any other column goes into [Spot.extra].
 const spotColumns = [
@@ -46,7 +47,7 @@ typedef SpotsFile = ({List<Spot> spots, int newIds, String sentBy});
 /// read completely or not at all.
 SpotsFile readSpots(List<int> bytes) {
   final rows = _splitRows(_decode(bytes));
-  if (rows.isEmpty) throw const SpotsFileException('The file is empty.');
+  if (rows.isEmpty) throw const SpotsFileException(Texts.notALampionFile);
 
   final columns = [for (final c in rows.first.cells) c.toLowerCase()];
   _checkColumns(columns);
@@ -58,8 +59,9 @@ SpotsFile readSpots(List<int> bytes) {
   var sentBy = '';
 
   for (final row in rows.skip(1)) {
-    Never fail(String problem) =>
-        throw SpotsFileException('Line ${row.line}: $problem');
+    Never fail(String problem) => throw SpotsFileException(
+      Texts.mistakeInList('Line ${row.line}: $problem'),
+    );
 
     // Match each cell with the name of its column.
     final values = <String, String>{};
@@ -150,7 +152,7 @@ SpotsFile readSpots(List<int> bytes) {
   }
 
   if (spots.isEmpty) {
-    throw const SpotsFileException('There are no spots in this file.');
+    throw const SpotsFileException(Texts.noFlagsInFile);
   }
   return (spots: spots, newIds: newIds, sentBy: sentBy);
 }
@@ -199,26 +201,21 @@ String _decode(List<int> bytes) {
   try {
     return utf8.decode(bytes);
   } on FormatException {
-    throw const SpotsFileException(
-      'This is not a UTF-8 file. In Excel, save it as "CSV UTF-8".',
-    );
+    // For example a photo, or a list that Excel saved in another way.
+    throw const SpotsFileException(Texts.notALampionFile);
   }
 }
 
 void _checkColumns(List<String> columns) {
-  final missing = [
-    for (final c in ['name', 'lat', 'lon'])
-      if (!columns.contains(c)) c,
-  ];
-  if (missing.isNotEmpty) {
-    throw SpotsFileException(
-      'The file has no column called ${missing.join(', ')}.',
-    );
+  if (!['name', 'lat', 'lon'].every(columns.contains)) {
+    throw const SpotsFileException(Texts.notALampionFile);
   }
   final seen = <String>{};
   for (final c in columns) {
     if (c.isNotEmpty && !seen.add(c)) {
-      throw SpotsFileException('The file has two columns called $c.');
+      throw SpotsFileException(
+        Texts.mistakeInList('There are two columns called $c.'),
+      );
     }
   }
 }
@@ -282,7 +279,9 @@ List<_Row> _splitRows(String text) {
     }
   }
   if (inQuotes) {
-    throw SpotsFileException('Line $rowLine: a quote (") is never closed.');
+    throw SpotsFileException(
+      Texts.mistakeInList('Line $rowLine: a quote (") is never closed.'),
+    );
   }
   endRow();
   return rows;
