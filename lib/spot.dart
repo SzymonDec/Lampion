@@ -98,8 +98,25 @@ class Spot {
   }
 
   /// Back to planned, for when "Hung" was a mistake.
-  Spot notHung() =>
-      _with(code: '', status: Status.planned, hung: (at: '', fix: null));
+  ///
+  /// The laptop may have this hanging already. The time tells it which one was
+  /// taken back, so it never removes a flag that someone else has hung.
+  Spot notHung() => _with(
+    code: '',
+    status: Status.planned,
+    hung: (at: '', fix: null),
+    extra: hungAt.isEmpty
+        ? extra
+        : {
+            ...extra,
+            _takenBack: [...?extra[_takenBack]?.split('|'), hungAt].join('|'),
+          },
+  );
+
+  /// True if [other] shows this flag hanging, but that was a mistake that was
+  /// taken back here.
+  bool tookBack(Spot other) =>
+      extra[_takenBack]?.split('|').contains(other.hungAt) ?? false;
 
   /// The same flag at another place on the map. Null means the planned place.
   /// The planned place itself stays as it was.
@@ -127,6 +144,7 @@ class Spot {
     String? note,
     ({String at, Fix? fix})? hung,
     ({Place? place})? moved,
+    Map<String, String>? extra,
   }) => Spot(
     id: id,
     name: name ?? this.name,
@@ -143,9 +161,12 @@ class Spot {
     hungAt: hung == null ? hungAt : hung.at,
     movedLat: moved == null ? movedLat : moved.place?.lat,
     movedLon: moved == null ? movedLon : moved.place?.lon,
-    extra: extra,
+    extra: extra ?? this.extra,
   );
 }
+
+/// The column with the times of the hangings that were taken back.
+const _takenBack = 'taken_back';
 
 /// The number of a planned flag: 4, or S4 in an older list.
 final _number = RegExp(r'^S?(\d+(-\d+)*)$', caseSensitive: false);

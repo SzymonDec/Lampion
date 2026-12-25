@@ -35,7 +35,7 @@ void main() {
     for (final s in [hung, hung.notHung()]) {
       expect((s.id, s.name, s.lat, s.lon), ('s00000000001', 'S1', 52.1, 19.6));
       expect((s.person, s.note), ('Kasia', 'ditch'));
-      expect(s.extra, {'colour': 'red'});
+      expect(s.extra['colour'], 'red');
     }
   });
 
@@ -63,6 +63,16 @@ void main() {
     final s = planned.hang(code: 'AB', at: at, fix: near).notHung();
     expect((s.status, s.code, s.hungAt), (Status.planned, '', ''));
     expect((s.hungLat, s.hungLon, s.accuracy), (null, null, null));
+  });
+
+  test('"Not hung" remembers which hangings were taken back', () {
+    final first = planned.hang(code: 'AB', at: at);
+    final second = first.notHung().hang(code: 'CD', at: DateTime(2027, 1, 11));
+    final s = second.notHung();
+    expect((s.tookBack(first), s.tookBack(second)), (true, true));
+    expect(s.tookBack(planned.hang(code: 'EF', at: DateTime(2028))), isFalse);
+    expect(s.tookBack(planned), isFalse);
+    expect(planned.notHung().extra, planned.extra);
   });
 
   test('writes the time with its offset', () {

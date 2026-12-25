@@ -58,7 +58,8 @@ Merged mergeLists(List<Spot> mine, List<Spot> plan) {
 }
 
 Spot _merge(Spot mine, Spot plan) {
-  final hungByMe = mine.status != Status.planned;
+  // An older list may still show a hanging that was taken back on this phone.
+  final hungByMe = mine.status != Status.planned || mine.tookBack(plan);
   final hung = hungByMe ? mine : plan;
   final moved = mine.movedLat == null
       ? plan
