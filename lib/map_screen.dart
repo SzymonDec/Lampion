@@ -11,6 +11,7 @@ import 'event_map.dart';
 import 'events_screen.dart';
 import 'flag_screen.dart';
 import 'gps.dart';
+import 'inbox.dart';
 import 'list_screen.dart';
 import 'map_view.dart';
 import 'move_screen.dart';
@@ -42,6 +43,7 @@ class MapScreen extends StatefulWidget {
     this.gps = const Gps(),
     this.camera = const Camera(),
     this.sender = const Sender(),
+    this.inbox = const Inbox(),
     this.pickFiles = pickEventFiles,
     this.readMapFile = readMapInBackground,
   });
@@ -50,6 +52,7 @@ class MapScreen extends StatefulWidget {
   final Gps gps;
   final Camera camera;
   final Sender sender;
+  final Inbox inbox;
 
   /// Tests replace these two, because they can't use the phone's file window
   /// or work in the background.
@@ -79,6 +82,9 @@ class _MapScreenState extends State<MapScreen> {
   /// True while a file waits for an answer, so nothing looks busy.
   bool _asking = false;
 
+  /// A file from another app that must wait for a moment.
+  Uint8List? _arrived;
+
   late final _me = MyPosition(widget.gps);
   final _mapView = GlobalKey<MapViewState>();
   String? _chosenId;
@@ -98,11 +104,13 @@ class _MapScreenState extends State<MapScreen> {
       onPause: _me.stop,
       onResume: () => _watchMe(ask: _me.problem == GpsProblem.off),
     );
+    widget.inbox.listen(_openArrived);
     _start();
   }
 
   @override
   void dispose() {
+    widget.inbox.listen(null);
     _lifecycle.dispose();
     _me.dispose();
     _spots.dispose();
@@ -116,6 +124,7 @@ class _MapScreenState extends State<MapScreen> {
     setState(() => _loading = false);
     unawaited(_watchMe(ask: true));
     await _saveLostPhoto();
+    await _openArrived();
     await _goOnWithNewFlag();
   }
 
@@ -201,9 +210,28 @@ class _MapScreenState extends State<MapScreen> {
 
   // ---------- Opening files ----------
 
-  /// Lets the user choose files and opens them. [wanted] is what the button
-  /// said. Every file is known by its contents, so a wrong one is no problem.
-  Future<void> _openFiles(FileKind wanted) async {
+  /// Opens the file that the user tapped in another app, such as WhatsApp.
+  Future<void> _openArrived() async {
+    try {
+      _arrived = await widget.inbox.take() ?? _arrived;
+    } catch (e) {
+      await _showMessage(Texts.notSaved, '$e');
+    }
+    final file = _arrived;
+    // If the app is busy, it comes back here when it is ready.
+    if (file == null || !mounted || _loading || _opening || _listFailed) return;
+    _arrived = null;
+    // What was typed on another screen is kept as a draft.
+    Navigator.popUntil(context, (screen) => screen.isFirst);
+    await _openFiles(() async => [file]);
+  }
+
+  /// Opens the files that [getFiles] gives. [wanted] is what the button said.
+  /// Every file is known by its contents, so a wrong one is no problem.
+  Future<void> _openFiles(
+    Future<List<Uint8List>> Function() getFiles, [
+    FileKind? wanted,
+  ]) async {
     if (_opening) return;
     setState(() => _opening = true);
     // Shown at the end, when everything is saved.
@@ -212,7 +240,7 @@ class _MapScreenState extends State<MapScreen> {
     try {
       final maps = <MapFile>[];
       final lists = <Uint8List>[];
-      for (final bytes in await widget.pickFiles()) {
+      for (final bytes in await getFiles()) {
         if (!looksLikeMap(bytes)) {
           lists.add(bytes);
           continue;
@@ -248,7 +276,7 @@ class _MapScreenState extends State<MapScreen> {
     if (!mounted) return;
     setState(() => _opening = false);
     unawaited(_watchMe(ask: true));
-    if (loaded.isNotEmpty && !loaded.contains(wanted)) {
+    if (wanted != null && loaded.isNotEmpty && !loaded.contains(wanted)) {
       final isMap = wanted == FileKind.map;
       messages.insert(0, (
         isMap ? Texts.notAMap : Texts.notFlags,
@@ -261,6 +289,7 @@ class _MapScreenState extends State<MapScreen> {
     if (messages.isEmpty && loaded.isNotEmpty && mounted) {
       _showShortly(Texts.loaded(_eventName));
     }
+    await _openArrived();
   }
 
   /// Opens one file. False if it failed, and then [messages] says why. One
@@ -375,7 +404,7 @@ class _MapScreenState extends State<MapScreen> {
     final wanted = await _push<FileKind>(EventsScreen(store: widget.store));
     await _loadEvent();
     if (mounted) await _watchMe(ask: false);
-    if (wanted != null) await _openFiles(wanted);
+    if (wanted != null) await _openFiles(widget.pickFiles, wanted);
   }
 
   Future<void> _send() async {
@@ -811,7 +840,7 @@ class _MapScreenState extends State<MapScreen> {
     final hasList = _flags.isNotEmpty;
     final hasMap = _map != null;
     void Function()? load(FileKind kind) =>
-        _opening ? null : () => _openFiles(kind);
+        _opening ? null : () => _openFiles(widget.pickFiles, kind);
     return Padding(
       padding: const EdgeInsets.all(8),
       child: Row(

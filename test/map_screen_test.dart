@@ -26,12 +26,14 @@ void main() {
   late FakeGps gps;
   late List<Uint8List> files;
   late FakeSender sender;
+  late FakeInbox inbox;
 
   setUp(() {
     store = FakeStore();
     gps = FakeGps();
     files = [];
     sender = FakeSender();
+    inbox = FakeInbox();
   });
 
   Future<void> showScreen(WidgetTester tester) async {
@@ -44,6 +46,7 @@ void main() {
           gps: gps,
           camera: FakeCamera(),
           sender: sender,
+          inbox: inbox,
           pickFiles: () async => files,
           readMapFile: (bytes) async => readMap(bytes),
         ),
@@ -128,6 +131,40 @@ void main() {
       await load(tester);
       expect(find.text('This is a map, not flags'), findsNothing);
       expect(find.text('Hung: 0 of 5'), findsOneWidget);
+    });
+
+    testWidgets('opens a file that started the app', (tester) async {
+      inbox.file = Uint8List.fromList(listFile);
+      await showScreen(tester);
+      expect(find.text('Hung: 0 of 5'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('opens a file that comes while I do something else', (
+      tester,
+    ) async {
+      await showExample(tester);
+      final flag = idOf('S3');
+      await tester.tap(find.text('(3)'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'AB');
+      inbox.arrive(farAway);
+      await tester.pumpAndSettle();
+      expect(find.text('Another event'), findsOneWidget);
+      await tap(tester, 'OK');
+      expect(find.text('Hung: 0 of 1'), findsOneWidget);
+      expect(store.drafts[flag]?['code'], 'AB');
+    });
+
+    testWidgets('a second file waits until I answer', (tester) async {
+      await showExample(tester);
+      inbox.arrive(writeSpots([savedFlag], sent: {'sent_by': 'Ola'}));
+      await tester.pumpAndSettle();
+      inbox.arrive(farAway);
+      await tester.pumpAndSettle();
+      await tap(tester, 'Cancel');
+      expect(find.text('Another event'), findsOneWidget);
+      expect(store.saved.single.id, 'sfar');
     });
 
     testWidgets('opens the list first and the map later', (tester) async {
@@ -577,7 +614,8 @@ void main() {
       await showExample(tester);
       await tap(tester, 'List');
       expect(find.text('top of the knoll'), findsOneWidget);
-      await tap(tester, '(3)');
+      await tester.tap(find.text('(3)'), warnIfMissed: false);
+      await tester.pumpAndSettle();
       expect((placeOf(tester, 'S3') - middle(tester)).distance, lessThan(1));
       expect(tester.widget<FlagMark>(mark(idOf('S3'))).chosen, isTrue);
     });

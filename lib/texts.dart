@@ -9,7 +9,8 @@ abstract final class Texts {
   static const loadFlags = 'Load flags';
   static const step1 = 'Step 1 of 2';
   static const loadMapFirst =
-      'Tap "$loadMap". Then choose the file that you got for this event.';
+      'Did you get a file in WhatsApp or Messenger? Tap it there and choose '
+      'Lampion.\n\nOr tap "$loadMap" below and choose the file.';
   static const othersAreSafe =
       'Your other events are safe. To see them, tap the name at the top.';
   static const step2 = 'Step 2 of 2';

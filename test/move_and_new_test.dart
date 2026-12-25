@@ -35,6 +35,7 @@ void main() {
           store: store,
           gps: gps,
           camera: FakeCamera(),
+          inbox: FakeInbox(),
           pickFiles: () async => [File('examples/spots.csv').readAsBytesSync()],
         ),
       ),
