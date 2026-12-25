@@ -250,9 +250,7 @@ class _NewFlagScreenState extends State<NewFlagScreen> {
     if (!mounted) return null;
     final near = plannedNear(spots, cross);
     final other = spotWithCode(spots, code);
-    final warning = other == null
-        ? null
-        : Texts.alreadyOn(code, other.isNew ? Texts.anotherNew : other.name);
+    final warning = other == null ? null : Texts.alreadyOn(code, other);
 
     if (near.isNotEmpty) {
       return askIfPlanned(context, near: near, warning: warning);

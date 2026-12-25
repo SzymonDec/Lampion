@@ -135,9 +135,9 @@ abstract final class Texts {
   static const gpsNotGood = 'GPS is not good here.';
   static const putCross = 'Put the cross in the right place.';
   static String savedCode(String code) => 'Saved: $code';
-  static String alreadyOn(String code, String name) =>
-      '$code is already on $name.';
-  static const anotherNew = 'another new flag';
+  static String alreadyOn(String code, Spot other) =>
+      '$code is already on another flag'
+      '${other.note.isEmpty ? '' : ': ${other.note}'}.';
   static const saveAnywayQuestion = 'Save anyway?';
   static const saveAnyway = 'Save anyway';
   static String isThis(Spot flag) => flag.note.isEmpty

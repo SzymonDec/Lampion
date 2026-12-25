@@ -104,7 +104,9 @@ void main() {
       for (final name in ['S1', 'S2', 'S3', 'S4', 'S5']) {
         expect(find.text(name), findsOneWidget);
       }
-      expect(find.text('START'), findsNothing);
+      // Start and finish are shown, but nobody hangs them.
+      expect(find.text('START'), findsOneWidget);
+      expect(find.text('FINISH'), findsOneWidget);
       expect(find.text('Find me'), findsOneWidget);
     });
 
@@ -113,7 +115,7 @@ void main() {
       expect(find.textContaining('no map yet'), findsOneWidget);
       files = [Uint8List.fromList(mapFile)];
       await tap(tester, 'Open map');
-      expect(find.byType(FlagMark), findsNWidgets(5));
+      expect(find.byType(FlagMark), findsNWidgets(7));
     });
 
     testWidgets('opens the map first and the list later', (tester) async {
@@ -121,7 +123,7 @@ void main() {
       expect(find.byType(MapView), findsOneWidget);
       files = [Uint8List.fromList(listFile)];
       await tap(tester, 'Open list');
-      expect(find.byType(FlagMark), findsNWidgets(5));
+      expect(find.byType(FlagMark), findsNWidgets(7));
     });
 
     testWidgets('opens the good file when the other one is bad', (
@@ -142,7 +144,7 @@ void main() {
       await menu(tester, 'Open map and list');
       expect(store.map!.picture.path, 'example-map.jpg');
       expect(store.saved, same(before));
-      expect(find.byType(FlagMark), findsNWidgets(5));
+      expect(find.byType(FlagMark), findsNWidgets(7));
       expect(tester.takeException(), isNull);
     });
 
@@ -207,7 +209,7 @@ void main() {
       expect(find.text('Event without a map'), findsOneWidget);
       await tap(tester, 'example-map');
       expect(find.text('Hung: 0 of 5'), findsOneWidget);
-      expect(find.byType(FlagMark), findsNWidgets(5));
+      expect(find.byType(FlagMark), findsNWidgets(7));
     });
 
     testWidgets('a map of another event is refused if it comes alone', (
@@ -471,6 +473,45 @@ void main() {
       expect(tester.widget<FlagMark>(mark(idOf('S3'))).chosen, isTrue);
     });
 
+    testWidgets('start and finish can be found, but not hung', (tester) async {
+      await showExample(tester);
+      await tester.tapAt(placeOf(tester, 'START'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MapView), findsOneWidget);
+
+      await tap(tester, 'List');
+      expect(find.text('Hung: 0 of 5'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('START')).dy,
+        greaterThan(tester.getTopLeft(find.text('S5')).dy),
+      );
+      await tap(tester, 'FINISH');
+      expect(
+        (placeOf(tester, 'FINISH') - middle(tester)).distance,
+        lessThan(1),
+      );
+    });
+
+    testWidgets('a finish outside the map has no page either', (tester) async {
+      store
+        ..saved = [
+          savedFlag,
+          const Spot(
+            id: 'sfin',
+            name: 'FINISH',
+            kind: Kind.finish,
+            lat: 52.3,
+            lon: 19.6,
+          ),
+        ]
+        ..map = (map: exampleMap.map, picture: File('none.jpg'));
+      await showScreen(tester);
+      await tap(tester, 'List');
+      await tap(tester, 'FINISH');
+      expect(find.text('FINISH is outside this map.'), findsOneWidget);
+      expect(find.text('Code on the flag'), findsNothing);
+    });
+
     testWidgets('open from the list if they are outside the map', (
       tester,
     ) async {
@@ -550,7 +591,7 @@ void main() {
       gps.problem = GpsProblem.off;
       await showExample(tester);
       expect(find.text('GPS is off.'), findsOneWidget);
-      expect(find.byType(FlagMark), findsNWidgets(5));
+      expect(find.byType(FlagMark), findsNWidgets(7));
       await tap(tester, 'Settings');
       expect(gps.openedSettings, GpsProblem.off);
 

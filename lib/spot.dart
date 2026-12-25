@@ -68,9 +68,8 @@ class Spot {
   /// True if this flag was added on a phone, and not planned on the laptop.
   bool get isNew => _newName.hasMatch(name);
 
-  /// What the user calls this flag. A new flag is known by its code, because
-  /// nobody ever sees its name.
-  String get label => isNew && code.isNotEmpty ? code : name;
+  /// What the user calls this flag: the code on it, or its name until it hangs.
+  String get label => code.isEmpty ? name : code;
 
   /// Columns that Lampion doesn't know, kept so that nothing is lost.
   final Map<String, String> extra;

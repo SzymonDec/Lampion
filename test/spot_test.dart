@@ -107,11 +107,12 @@ void main() {
     expect(nextNewName(['new-9', 'New-10']), 'New-11');
   });
 
-  test('a new flag is called by its code', () {
+  test('a flag is called by its code as soon as it hangs', () {
     const flag = Spot(id: 's1', name: 'New-1', lat: 52.1, lon: 19.6);
     expect((flag.isNew, flag.label), (true, 'New-1'));
     expect(flag.withCode('AB').label, 'AB');
-    expect((planned.isNew, planned.withCode('AB').label), (false, 'S1'));
+    expect((planned.isNew, planned.withCode('AB').label), (false, 'AB'));
+    expect(planned.label, 'S1');
   });
 
   test('finds a repeated code, but not on the flag itself', () {

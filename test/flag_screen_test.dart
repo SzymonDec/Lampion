@@ -203,10 +203,10 @@ void main() {
         hungAt: at.toIso8601String().substring(0, 19),
       ),
     ];
-    await open(tester);
+    await open(tester, 'AB');
     expect(find.text('Saved, hung at 06:05'), findsOneWidget);
     await tap(tester, 'Back');
-    await tap(tester, 'S2');
+    await tap(tester, 'CD');
     expect(find.text('Saved, hung at 06:05'), findsOneWidget);
   });
 
@@ -238,7 +238,7 @@ void main() {
     ];
     await open(tester);
     await hang(tester, 'ab');
-    expect(find.text('AB is already on S2.'), findsOneWidget);
+    expect(find.text('AB is already on another flag.'), findsOneWidget);
     await tap(tester, 'Change it');
     expect(store.saved.first.status, Status.planned);
 

@@ -230,7 +230,7 @@ class _FlagScreenState extends State<FlagScreen> {
     return askUser(
       context,
       title: Texts.repeatedCode,
-      text: Texts.alreadyOn(code, other.isNew ? Texts.anotherNew : other.name),
+      text: Texts.alreadyOn(code, other),
       yes: Texts.useAnyway,
       no: Texts.change,
     );
@@ -338,8 +338,9 @@ class _FlagScreenState extends State<FlagScreen> {
       onPointerCancel: (_) => _onPosition(),
       child: Scaffold(
         appBar: AppBar(
+          // A hung flag shows its code below, in large letters.
           title: Text(
-            _flag.label,
+            typing ? _flag.label : '',
             style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
           ),
           actions: [

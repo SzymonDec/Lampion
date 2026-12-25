@@ -202,7 +202,7 @@ void main() {
       expect((spot('S3').code, spot('S3').hungLat), ('AB', 52.0996));
 
       await tap(tester, 'List');
-      await tap(tester, 'S3');
+      await tap(tester, 'AB');
       await tester.tapAt(tester.getCenter(find.byType(MapView)));
       await tester.pumpAndSettle();
       expect(find.textContaining('m from the plan'), findsOneWidget);
@@ -389,7 +389,10 @@ void main() {
       await tap(tester, 'New flag');
       await tester.enterText(field('Code'), 'ab');
       await tap(tester, 'Save');
-      expect(find.text('AB is already on S3. Save anyway?'), findsOneWidget);
+      expect(
+        find.text('AB is already on another flag: by the path. Save anyway?'),
+        findsOneWidget,
+      );
       await tap(tester, 'Change it');
       expect(store.saved, hasLength(7));
       expect(find.text('ab'), findsOneWidget);
@@ -461,7 +464,10 @@ void main() {
       await tap(tester, 'New flag');
       await tester.enterText(field('Code'), 'AB');
       await tap(tester, 'Save');
-      expect(find.text('AB is already on S3.'), findsOneWidget);
+      expect(
+        find.text('AB is already on another flag: by the path.'),
+        findsOneWidget,
+      );
       expect(find.textContaining('Is this S1'), findsOneWidget);
       await tap(tester, 'Change the code');
       expect(store.saved, hasLength(7));
