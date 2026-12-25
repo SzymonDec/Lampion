@@ -354,7 +354,8 @@ class _MapScreenState extends State<MapScreen> {
       messages.add((Texts.otherEvent, Texts.otherEventText));
     }
     final (:spots, :added, :removed, :movedByBoth) = merged;
-    if (added < spots.length || removed.isNotEmpty) {
+    final hasNew = added > 0 && added < spots.length;
+    if (hasNew || removed.isNotEmpty || movedByBoth.isNotEmpty) {
       messages.add((
         Texts.updated,
         Texts.updatedText(added, removed, movedByBoth),

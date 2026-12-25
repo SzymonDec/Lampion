@@ -149,7 +149,6 @@ void main() {
       await tester.tap(find.byIcon(Icons.arrow_drop_down));
       await tester.pumpAndSettle();
       await tap(tester, 'Load flags');
-      await tap(tester, 'OK');
       expect(find.text('Undo'), findsNothing);
     });
 

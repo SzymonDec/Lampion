@@ -355,6 +355,16 @@ void main() {
       expect(find.byType(FlagMark), findsNWidgets(2));
     });
 
+    testWidgets('the same list again says only that it is loaded', (
+      tester,
+    ) async {
+      await showExample(tester);
+      files = [Uint8List.fromList(listFile)];
+      await load(tester);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Loaded: example-map'), findsOneWidget);
+    });
+
     testWidgets('deleting asks twice if the list was not sent', (tester) async {
       await showExample(tester);
       await openEvents(tester);
