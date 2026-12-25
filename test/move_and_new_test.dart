@@ -145,9 +145,9 @@ void main() {
       await drag(tester, const Offset(60, 40));
       await tap(tester, 'Set here');
       expect(find.text('Undo'), findsOneWidget);
-      await tester.tap(find.byType(PopupMenuButton<void>));
+      await tester.tap(find.byIcon(Icons.arrow_drop_down));
       await tester.pumpAndSettle();
-      await tap(tester, 'Open map and list');
+      await tap(tester, 'Load flags');
       await tap(tester, 'OK');
       expect(find.text('Undo'), findsNothing);
     });

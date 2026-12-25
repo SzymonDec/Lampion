@@ -496,6 +496,23 @@ void main() {
       expect(await store.events(), hasLength(2));
     });
 
+    test('starts a new event, and never more than one empty one', () async {
+      await store.saveList([start]);
+      final first = (await store.events()).single.id;
+      await store.newEvent();
+      await store.newEvent();
+      expect(await store.load(), isEmpty);
+      expect(await store.loadMap(), isNull);
+      await store.saveMap(map, Uint8List.fromList([1]));
+      expect((await store.events()).map((e) => e.isOpen), [true, false]);
+      expect((await store.saveList([other])).another, isFalse);
+      expect(await store.loadMap(), isNotNull);
+      await store.newEvent();
+      await store.openEvent(first);
+      expect(await ids(), [start.id]);
+      expect(await store.events(), hasLength(2));
+    });
+
     test('a list with flags of two events changes nothing', () async {
       await store.saveList([start]);
       await store.saveList([other]);

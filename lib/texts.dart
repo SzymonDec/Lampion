@@ -5,12 +5,27 @@ import 'spot.dart';
 /// spots_csv.dart.
 abstract final class Texts {
   // Opening files
-  static const openFiles = 'Open map and list';
-  static const openMap = 'Open map';
-  static const openList = 'Open list';
-  static const start =
-      'Choose spots.csv and phone-map.json, together or one after the other.';
-  static const noMapYet = 'There is no map yet. Choose phone-map.json.';
+  static const loadMap = 'Load map';
+  static const loadFlags = 'Load flags';
+  static const step1 = 'Step 1 of 2';
+  static const loadMapFirst =
+      'Tap "$loadMap". Then choose the file that you got for this event.';
+  static const othersAreSafe =
+      'Your other events are safe. To see them, tap the name at the top.';
+  static const step2 = 'Step 2 of 2';
+  static const noMapYet = 'There is no map yet.';
+  static const loadMapNow =
+      '✔ The flags are loaded.\n\nNow tap "$loadMap" and choose the map.';
+  static const loadFlagsNow =
+      '✔ The map is loaded.\nStep 2 of 2: tap "$loadFlags" below.';
+  static const allHung = 'All flags are hung. Now tap "$share" at the top.';
+  static String loaded(String event) => 'Loaded: $event';
+  static const notAMap = 'These are flags, not a map';
+  static const notAMapText =
+      'That is all right: the flags are loaded. The map did not change.';
+  static const notFlags = 'This is a map, not flags';
+  static const notFlagsText =
+      'That is all right: the map is loaded. The flags did not change.';
   static const opening = 'Opening...';
   static const fileProblem = 'This file has a problem';
   static const notSaved = 'The file could not be opened and saved';
@@ -19,7 +34,7 @@ abstract final class Texts {
   static const otherEvent = 'Another event';
   static const otherEventText =
       'This list belongs to another event, so that event is open now. The one '
-      'before it is still on the phone: tap the menu, then "Events".';
+      'before it is still on the phone: tap the name at the top to see it.';
   static const updated = 'The list is updated';
   static String updatedText(
     int added,
@@ -41,9 +56,14 @@ abstract final class Texts {
       'will use this list, add the ids on the laptop first.';
   static const wrongMap = 'Is this the right map?';
   static const wrongMapText = 'None of your flags are on it.';
-  static const mapNotOpened =
-      'None of your flags are on this map, so it was not opened. Open the map '
-      'of another event together with its list.';
+  static const anotherMap = 'This map shows another place';
+  static String mapOfNewEvent(String open) =>
+      'None of the flags of "$open" are on it. Do you want to start a new '
+      'event with this map? "$open" stays on the phone.';
+  static String mapOfEvent(String event, String open) =>
+      'It belongs to "$event". Do you want to open "$event" and load the map '
+      'there? "$open" stays on the phone.';
+  static const openEvent = 'Open it';
   static const mapWaits =
       'The map was not opened, because the list has a problem.';
 
@@ -80,7 +100,10 @@ abstract final class Texts {
   static const notSent = 'The list was NOT sent';
 
   // Events
-  static const events = 'Events';
+  static const events = 'Your events';
+  static const newEvent = 'New event';
+  static const startNewEvent = 'Start a new event';
+  static String loadFor(String event) => 'Load a file for "$event":';
   static const noName = 'Event without a map';
   static const open = 'Open now';
   static const changesNotSent = 'Not sent yet';

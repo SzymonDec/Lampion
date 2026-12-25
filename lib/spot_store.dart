@@ -447,6 +447,24 @@ class SpotStore {
 
   Future<void> openEvent(int id) async => _setOpen(await _database, id);
 
+  /// Opens an event with nothing in it. The other events stay as they are.
+  Future<void> newEvent() async {
+    final db = await _database;
+    await db.transaction((action) async {
+      final empty = await action.query(
+        'events',
+        where:
+            'id NOT IN (SELECT event FROM spots) '
+            'AND id NOT IN (SELECT event FROM map)',
+        limit: 1,
+      );
+      final id = empty.isEmpty
+          ? await action.insert('events', {'opened': 0, 'sent': ''})
+          : empty.single['id'] as int;
+      await _setOpen(action, id);
+    });
+  }
+
   /// Remembers that the open event was sent as [file].
   Future<void> markSent(Uint8List file) async {
     final db = await _database;

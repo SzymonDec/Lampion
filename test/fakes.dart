@@ -53,7 +53,7 @@ class FakeStore implements SpotStore {
 
   @override
   Future<List<SavedEvent>> events() async => [
-    if (saved.isNotEmpty)
+    if (saved.isNotEmpty || map != null)
       (
         id: 0,
         name: map?.map.name ?? '',
@@ -78,6 +78,13 @@ class FakeStore implements SpotStore {
     if (saved.isNotEmpty) others.add((spots: saved, map: map));
     saved = event.spots;
     map = event.map;
+  }
+
+  @override
+  Future<void> newEvent() async {
+    if (saved.isNotEmpty || map != null) others.add((spots: saved, map: map));
+    saved = [];
+    map = null;
   }
 
   @override

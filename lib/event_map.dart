@@ -117,8 +117,9 @@ class EventMap {
   }
 }
 
-/// The contents of phone-map.json: the numbers, and the picture as a JPEG.
-typedef MapFile = ({EventMap map, Uint8List jpeg});
+/// The contents of a map file: the numbers, and the picture as a JPEG. The
+/// laptop also puts the list of flags in it, as the text of spots.csv.
+typedef MapFile = ({EventMap map, Uint8List jpeg, Uint8List? list});
 
 /// True if these bytes look like phone-map.json and not like a list. We look
 /// at the contents, because a file may get another name on its way.
@@ -160,7 +161,12 @@ MapFile readMap(List<int> bytes) {
   if (jpeg.length < 2 || jpeg[0] != 0xFF || jpeg[1] != 0xD8) {
     throw const MapFileException(Texts.mapDamaged);
   }
-  return (map: map, jpeg: jpeg);
+  final list = json['spots'];
+  return (
+    map: map,
+    jpeg: jpeg,
+    list: list is String ? utf8.encode(list) : null,
+  );
 }
 
 /// [readMap], but next to the app, so that the screen doesn't freeze while

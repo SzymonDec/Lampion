@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lampion/buttons.dart';
 import 'package:lampion/event_map.dart';
 import 'package:lampion/gps.dart';
 import 'package:lampion/map_screen.dart';
@@ -60,7 +61,7 @@ void main() {
   Future<void> openFiles(WidgetTester tester, List<List<int>> newFiles) async {
     files = [for (final f in newFiles) Uint8List.fromList(f)];
     await showScreen(tester);
-    await tap(tester, 'Open map and list');
+    await tap(tester, 'Load map');
   }
 
   /// Shows the app with the example list and map already saved.
@@ -71,10 +72,16 @@ void main() {
     await showScreen(tester);
   }
 
-  Future<void> menu(WidgetTester tester, String text) async {
-    await tester.tap(find.byType(PopupMenuButton<void>));
+  /// Opens the screen with the events, with a tap on the name at the top.
+  Future<void> openEvents(WidgetTester tester) async {
+    await tester.tap(find.byIcon(Icons.arrow_drop_down));
     await tester.pumpAndSettle();
-    await tap(tester, text);
+  }
+
+  /// Loads [files] into the open event.
+  Future<void> load(WidgetTester tester, [String button = 'Load flags']) async {
+    await openEvents(tester);
+    await tap(tester, button);
   }
 
   Finder mark(String id) =>
@@ -111,19 +118,34 @@ void main() {
       expect(find.text('Find me'), findsOneWidget);
     });
 
+    testWidgets('opens one file with both, with any button', (tester) async {
+      final both = jsonDecode(utf8.decode(mapFile)) as Map
+        ..['spots'] = utf8.decode(listFile);
+      await openFiles(tester, [utf8.encode(jsonEncode(both))]);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(FlagMark), findsNWidgets(7));
+      files = [utf8.encode(jsonEncode(both))];
+      await load(tester);
+      expect(find.text('This is a map, not flags'), findsNothing);
+      expect(find.text('Hung: 0 of 5'), findsOneWidget);
+    });
+
     testWidgets('opens the list first and the map later', (tester) async {
       await openFiles(tester, [listFile]);
-      expect(find.textContaining('no map yet'), findsOneWidget);
+      expect(find.text('Step 2 of 2'), findsOneWidget);
+      expect(find.text('These are flags, not a map'), findsOneWidget);
+      await tap(tester, 'OK');
       files = [Uint8List.fromList(mapFile)];
-      await tap(tester, 'Open map');
+      await tap(tester, 'Load map');
       expect(find.byType(FlagMark), findsNWidgets(7));
     });
 
     testWidgets('opens the map first and the list later', (tester) async {
       await openFiles(tester, [mapFile]);
       expect(find.byType(MapView), findsOneWidget);
+      expect(find.textContaining('Step 2 of 2'), findsOneWidget);
       files = [Uint8List.fromList(listFile)];
-      await tap(tester, 'Open list');
+      await tap(tester, 'Load flags');
       expect(find.byType(FlagMark), findsNWidgets(7));
     });
 
@@ -142,30 +164,43 @@ void main() {
       await showExample(tester);
       final before = store.saved;
       files = [Uint8List.fromList(mapFile)];
-      await menu(tester, 'Open map and list');
+      await load(tester, 'Load map');
       expect(store.map!.picture.path, 'example-map.jpg');
       expect(store.saved, same(before));
       expect(find.byType(FlagMark), findsNWidgets(7));
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('refuses a map without any of the flags', (tester) async {
-      await openFiles(tester, [farAway, mapFile]);
-      expect(find.textContaining('it was not opened'), findsOneWidget);
-      expect(store.map, isNull);
-    });
+    testWidgets(
+      'a map without any of the flags starts a new event, if I say so',
+      (tester) async {
+        await openFiles(tester, [farAway, mapFile]);
+        expect(find.text('This map shows another place'), findsOneWidget);
+        await tap(tester, 'Cancel');
+        expect(store.map, isNull);
+        await tap(tester, 'OK'); // these were flags, not a map
+
+        files = [Uint8List.fromList(mapFile)];
+        await tap(tester, 'Load map');
+        await tap(tester, 'New event');
+        expect(store.map?.map.name, 'example-map');
+        expect(store.saved, isEmpty);
+        expect(store.others.single.spots.single.id, 'sfar');
+      },
+    );
 
     testWidgets('asks about a map that was opened before the list', (
       tester,
     ) async {
       await openFiles(tester, [mapFile]);
       files = [farAway];
-      await tap(tester, 'Open list');
+      await tap(tester, 'Load flags');
       expect(find.text('Is this the right map?'), findsOneWidget);
     });
 
     testWidgets('says when it made new ids', (tester) async {
       await openFiles(tester, [utf8.encode('name,lat,lon\nS1,52.1,19.6')]);
+      await tap(tester, 'OK'); // these were flags, not a map
       expect(find.text('New ids'), findsOneWidget);
     });
 
@@ -173,12 +208,12 @@ void main() {
       await openFiles(tester, [utf8.encode('name,lat,lon\nS1,x,19.6')]);
       expect(find.textContaining("Line 2: lat is 'x'"), findsOneWidget);
       await tap(tester, 'OK');
-      expect(find.text('Open map and list'), findsOneWidget);
+      expect(find.text('Load map'), findsOneWidget);
     });
 
     testWidgets('does nothing when no file is chosen', (tester) async {
       await openFiles(tester, []);
-      expect(find.text('Open map and list'), findsOneWidget);
+      expect(find.text('Load map'), findsOneWidget);
       expect(find.byType(AlertDialog), findsNothing);
     });
 
@@ -200,13 +235,13 @@ void main() {
     ) async {
       await showExample(tester);
       files = [farAway];
-      await menu(tester, 'Open map and list');
+      await load(tester);
       expect(find.text('Another event'), findsOneWidget);
       await tap(tester, 'OK');
       expect(find.text('Hung: 0 of 1'), findsOneWidget);
       expect(find.byType(MapView), findsNothing);
 
-      await menu(tester, 'Events');
+      await openEvents(tester);
       expect(find.text('Event without a map'), findsOneWidget);
       await tap(tester, 'example-map');
       expect(find.text('Hung: 0 of 5'), findsOneWidget);
@@ -222,29 +257,43 @@ void main() {
       ));
       await showExample(tester);
       expect(find.byType(MapView), findsOneWidget);
-      await menu(tester, 'Events');
+      await openEvents(tester);
       store.mapFails = true;
       await tap(tester, 'Event without a map');
       expect(find.byType(MapView), findsNothing);
     });
 
-    testWidgets('a map of another event is refused if it comes alone', (
+    testWidgets('a map of another saved event opens that event', (
       tester,
     ) async {
       store
         ..saved = readSpots(farAway).spots
-        ..map = (map: exampleMap.map, picture: File('old.jpg'));
+        ..others.add((spots: readSpots(listFile).spots, map: null));
       await showScreen(tester);
       files = [Uint8List.fromList(mapFile)];
-      await menu(tester, 'Open map and list');
-      expect(find.textContaining('it was not opened'), findsOneWidget);
-      expect(store.map!.picture.path, 'old.jpg');
+      await load(tester, 'Load map');
+      await tap(tester, 'Open it');
+      expect(find.byType(FlagMark), findsNWidgets(7));
+      expect(store.others.single.map, isNull);
+    });
+
+    testWidgets('a new event is empty, and the old one can be found', (
+      tester,
+    ) async {
+      await showExample(tester);
+      await openEvents(tester);
+      await tap(tester, 'Start a new event');
+      expect(find.text('Step 1 of 2'), findsOneWidget);
+      expect(find.textContaining('other events are safe'), findsOneWidget);
+      await openEvents(tester);
+      await tap(tester, 'example-map');
+      expect(find.byType(FlagMark), findsNWidgets(7));
     });
 
     testWidgets('a map waits if its list has a problem', (tester) async {
       await showExample(tester);
       files = [Uint8List.fromList(mapFile), utf8.encode('name\nS1')];
-      await menu(tester, 'Open map and list');
+      await load(tester);
       await tap(tester, 'OK');
       expect(find.textContaining('the list has a problem'), findsOneWidget);
       expect(store.map!.picture.path, 'none.jpg');
@@ -261,7 +310,7 @@ void main() {
           'id,name,lat,lon\n$s1,S1,52.1012,19.6010\nsnew,S6,52.1,19.6',
         ),
       ];
-      await menu(tester, 'Open map and list');
+      await load(tester);
       expect(find.textContaining('New: 1.'), findsOneWidget);
       expect(find.textContaining('START, (2), (3)'), findsOneWidget);
       await tap(tester, 'OK');
@@ -271,7 +320,7 @@ void main() {
 
     testWidgets('deleting asks twice if the list was not sent', (tester) async {
       await showExample(tester);
-      await menu(tester, 'Events');
+      await openEvents(tester);
       expect(find.textContaining('Not sent yet'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.delete_outline));
       await tester.pumpAndSettle();
@@ -283,7 +332,7 @@ void main() {
       store.sent = utf8.decode(writeSpots(store.saved));
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await menu(tester, 'Events');
+      await openEvents(tester);
       expect(find.textContaining('Not sent yet'), findsNothing);
       await tester.tap(find.byIcon(Icons.delete_outline));
       await tester.pumpAndSettle();
@@ -291,11 +340,34 @@ void main() {
       expect(store.saved, isEmpty);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.textContaining('Choose spots.csv'), findsOneWidget);
+      expect(find.text('Step 1 of 2'), findsOneWidget);
     });
   });
 
   group('sending', () {
+    Future<void> sendNow(WidgetTester tester) async {
+      await tester.tap(find.widgetWithText(BigButton, 'Send'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the app says so when everything hangs', (tester) async {
+      await showExample(tester);
+      expect(find.textContaining('All flags are hung'), findsNothing);
+      store.saved = [
+        for (final s in store.saved)
+          s.kind == Kind.flag ? s.hang(code: 'AB', at: DateTime(2027)) : s,
+      ];
+      await openEvents(tester);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('All flags are hung'), findsOneWidget);
+      await tap(tester, 'Send');
+      await tester.enterText(find.byType(TextField), 'Kuba');
+      await tester.pump();
+      await sendNow(tester);
+      expect(find.textContaining('All flags are hung'), findsNothing);
+    });
+
     Future<void> typeName(WidgetTester tester, String name) async {
       await tester.enterText(find.byType(TextField), name);
       await tester.pump();
@@ -303,12 +375,12 @@ void main() {
 
     testWidgets('shares the whole list and remembers my name', (tester) async {
       await showExample(tester);
-      await menu(tester, 'Send the list');
       await tap(tester, 'Send');
+      await sendNow(tester);
       expect(sender.shared, isEmpty, reason: 'the name of a person is missing');
 
       await typeName(tester, ' Kuba N ');
-      await tap(tester, 'Send');
+      await sendNow(tester);
       expect(sender.shared, ['example-map-Kuba-N.csv']);
       final file = readSpots(sender.file!);
       expect((file.spots.length, file.sentBy), (7, 'Kuba N'));
@@ -318,7 +390,7 @@ void main() {
       final phone = store.drafts[senderDraft]!['phone'];
       expect(utf8.decode(sender.file!), contains('$phone'));
 
-      await menu(tester, 'Send the list');
+      await tap(tester, 'Send');
       expect(find.text('Kuba N'), findsOneWidget);
       await tap(tester, 'Save on this phone');
       expect(sender.saved, ['example-map-Kuba-N.csv']);
@@ -333,11 +405,11 @@ void main() {
       files = [
         writeSpots([savedFlag], sent: {'sent_by': 'Ola'}),
       ];
-      await menu(tester, 'Open map and list');
+      await load(tester);
       expect(find.text("This is Ola's list"), findsOneWidget);
       await tap(tester, 'Cancel');
       expect(store.saved, same(before));
-      await menu(tester, 'Open map and list');
+      await load(tester);
       await tap(tester, 'Load it anyway');
       expect(store.saved.single.id, savedFlag.id);
     });
@@ -345,9 +417,9 @@ void main() {
     testWidgets('is not sent if I go back from the share menu', (tester) async {
       sender.finishes = false;
       await showExample(tester);
-      await menu(tester, 'Send the list');
-      await typeName(tester, 'Kuba');
       await tap(tester, 'Send');
+      await typeName(tester, 'Kuba');
+      await sendNow(tester);
       expect(store.sent, isNull);
       expect(find.textContaining('really sent'), findsNothing);
     });
