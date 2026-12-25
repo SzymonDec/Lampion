@@ -65,13 +65,18 @@ abstract final class Texts {
 
   // Sending the list
   static const send = 'Send the list';
-  static const fileName = 'Name of the file';
-  static const fileNameHelp =
-      'End it with your name. Every phone needs a different one.';
-  static const share = 'Share';
+  static const yourName = 'Your name';
+  static const yourNameHelp = 'So everyone knows whose list it is.';
+  static const share = 'Send';
   static const saveOnPhone = 'Save on this phone';
   static const flagsFile = 'flags';
-  static String sent(String name) => 'Sent: $name';
+  static const checkSent = 'Look in the other app: was the file really sent?';
+  static String savedAs(String name) => 'Saved on this phone: $name';
+  static String fromPhone(String name) => "This is $name's list";
+  static const fromPhoneText =
+      'It comes from a phone, so it belongs on the laptop. If you load it '
+      'here, you may get an old plan.';
+  static const loadAnyway = 'Load it anyway';
   static const notSent = 'The list was NOT sent';
 
   // Events

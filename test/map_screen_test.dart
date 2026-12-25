@@ -8,6 +8,7 @@ import 'package:lampion/gps.dart';
 import 'package:lampion/map_screen.dart';
 import 'package:lampion/map_view.dart';
 import 'package:lampion/spot.dart';
+import 'package:lampion/spot_store.dart';
 import 'package:lampion/spots_csv.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -303,31 +304,52 @@ void main() {
     testWidgets('shares the whole list and remembers my name', (tester) async {
       await showExample(tester);
       await menu(tester, 'Send the list');
-      expect(find.text('example-map-'), findsOneWidget);
-      await tap(tester, 'Share');
+      await tap(tester, 'Send');
       expect(sender.shared, isEmpty, reason: 'the name of a person is missing');
 
-      await typeName(tester, 'jakuza-kuba');
-      await tap(tester, 'Share');
-      expect(sender.shared, ['jakuza-kuba.csv']);
-      expect(readSpots(sender.file!).spots, hasLength(7));
-      expect(store.sent, utf8.decode(sender.file!));
-      expect(find.text('Sent: jakuza-kuba.csv'), findsOneWidget);
+      await typeName(tester, ' Kuba N ');
+      await tap(tester, 'Send');
+      expect(sender.shared, ['example-map-Kuba-N.csv']);
+      final file = readSpots(sender.file!);
+      expect((file.spots.length, file.sentBy), (7, 'Kuba N'));
+      expect(file.spots.first.extra.keys, isNot(contains('sent_by')));
+      expect(store.sent, utf8.decode(writeSpots(store.saved)));
+      expect(find.textContaining('was the file really sent'), findsOneWidget);
+      final phone = store.drafts[senderDraft]!['phone'];
+      expect(utf8.decode(sender.file!), contains('$phone'));
 
       await menu(tester, 'Send the list');
-      expect(find.text('example-map-kuba'), findsOneWidget);
+      expect(find.text('Kuba N'), findsOneWidget);
       await tap(tester, 'Save on this phone');
-      expect(sender.saved, ['example-map-kuba.csv']);
+      expect(sender.saved, ['example-map-Kuba-N.csv']);
+      expect(utf8.decode(sender.file!), contains('$phone'));
+    });
+
+    testWidgets('a list from another phone is not loaded by accident', (
+      tester,
+    ) async {
+      await showExample(tester);
+      final before = store.saved;
+      files = [
+        writeSpots([savedFlag], sent: {'sent_by': 'Ola'}),
+      ];
+      await menu(tester, 'Open map and list');
+      expect(find.text("This is Ola's list"), findsOneWidget);
+      await tap(tester, 'Cancel');
+      expect(store.saved, same(before));
+      await menu(tester, 'Open map and list');
+      await tap(tester, 'Load it anyway');
+      expect(store.saved.single.id, savedFlag.id);
     });
 
     testWidgets('is not sent if I go back from the share menu', (tester) async {
       sender.finishes = false;
       await showExample(tester);
       await menu(tester, 'Send the list');
-      await typeName(tester, 'jakuza-kuba');
-      await tap(tester, 'Share');
+      await typeName(tester, 'Kuba');
+      await tap(tester, 'Send');
       expect(store.sent, isNull);
-      expect(find.textContaining('Sent:'), findsNothing);
+      expect(find.textContaining('really sent'), findsNothing);
     });
   });
 

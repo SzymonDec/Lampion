@@ -71,6 +71,9 @@ class _MapScreenState extends State<MapScreen> {
   /// True while files are being opened, so a second tap does nothing.
   bool _opening = false;
 
+  /// True while a file waits for an answer, so nothing looks busy.
+  bool _asking = false;
+
   late final _me = MyPosition(widget.gps);
   final _mapView = GlobalKey<MapViewState>();
   String? _chosenId;
@@ -244,8 +247,34 @@ class _MapScreenState extends State<MapScreen> {
     return false;
   }
 
+  Future<bool> _askAboutFile({
+    required String title,
+    required String text,
+    required String yes,
+  }) async {
+    if (!mounted) return false;
+    setState(() => _asking = true);
+    final answer = await askUser(
+      context,
+      title: title,
+      text: text,
+      yes: yes,
+      no: Texts.cancel,
+    );
+    if (mounted) setState(() => _asking = false);
+    return answer;
+  }
+
   Future<void> _openListFile(Uint8List bytes, List<_Message> messages) async {
     final file = readSpots(bytes);
+    if (file.sentBy.isNotEmpty) {
+      final sure = await _askAboutFile(
+        title: Texts.fromPhone(file.sentBy),
+        text: Texts.fromPhoneText,
+        yes: Texts.loadAnyway,
+      );
+      if (!sure) return;
+    }
     final (:merged, :another) = await widget.store.saveList(file.spots);
     await _loadEvent();
     if (file.newIds > 0) {
@@ -301,24 +330,30 @@ class _MapScreenState extends State<MapScreen> {
     try {
       final last = await widget.store.loadDraft(senderDraft);
       if (!mounted) return;
+      final choice = await askHowToSend(context, '${last?['name'] ?? ''}');
+      if (choice == null) return;
+      final me = {'name': choice.name, 'phone': '${last?['phone'] ?? newId()}'};
+      await widget.store.saveDraft(senderDraft, me);
       final map = cleanFileName(_map?.map.name ?? '');
       final event = map.isEmpty ? Texts.flagsFile : map;
-      final choice = await askHowToSend(
-        context,
-        '$event-${last?['name'] ?? ''}',
+      final name = '$event-${cleanFileName(choice.name)}.csv';
+      final spots = await widget.store.load();
+      final file = writeSpots(
+        spots,
+        sent: {
+          'sent_by': choice.name,
+          'sent_at': timeWithOffset(DateTime.now()),
+          'sent_from': me['phone']!,
+        },
       );
-      if (choice == null) return;
-      await widget.store.saveDraft(senderDraft, {
-        'name': senderIn(choice.name, event),
-      });
-      final name = '${choice.name}.csv';
-      final file = writeSpots(await widget.store.load());
       final sent = choice.share
           ? await widget.sender.share(name, file)
           : await widget.sender.save(name, file);
       if (!sent) return;
-      await widget.store.markSent(file);
-      if (mounted) _showShortly(Texts.sent(name));
+      await widget.store.markSent(writeSpots(spots));
+      if (mounted) {
+        _showShortly(choice.share ? Texts.checkSent : Texts.savedAs(name));
+      }
     } catch (e) {
       await _showMessage(Texts.notSent, '$e');
     }
@@ -586,7 +621,7 @@ class _MapScreenState extends State<MapScreen> {
             ? const _Explanation(Texts.listNotRead)
             : Column(
                 children: [
-                  if (_opening) const LinearProgressIndicator(),
+                  if (_opening && !_asking) const LinearProgressIndicator(),
                   Expanded(child: _map == null ? _withoutMap() : _withMap()),
                 ],
               ),

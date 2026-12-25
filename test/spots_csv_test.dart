@@ -181,8 +181,5 @@ void main() {
 
   test('cleans the name of a file and finds the person in it', () {
     expect(cleanFileName(' jakuza: E1/kuba.CSV '), 'jakuza-E1-kuba');
-    expect(senderIn('jakuza-2027-kuba', 'jakuza-2027'), 'kuba');
-    expect(senderIn('other-ola', 'jakuza'), 'ola');
-    expect(senderIn('ola', 'jakuza'), 'ola');
   });
 }

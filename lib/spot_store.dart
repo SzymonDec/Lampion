@@ -41,7 +41,7 @@ const maxPhotoBytes = 1500000;
 /// The draft of a flag that is not in the list yet.
 const newFlagDraft = 'new';
 
-/// Where the last part of the file name is kept, such as "kuba".
+/// Where the name of the user is kept, and the hidden name of this phone.
 const senderDraft = 'sender';
 
 /// Keeps the list and the photos in a database on the phone. The map picture is

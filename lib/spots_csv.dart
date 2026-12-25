@@ -22,6 +22,10 @@ const spotColumns = [
   'moved_lon',
 ];
 
+/// Who sent a list, when, and from which phone. Only in a list from a phone,
+/// because apps such as WhatsApp may give the file another name.
+const sentColumns = ['sent_by', 'sent_at', 'sent_from'];
+
 /// Something is wrong with the file. The message is written for the user.
 class SpotsFileException implements Exception {
   const SpotsFileException(this.message);
@@ -33,7 +37,8 @@ class SpotsFileException implements Exception {
 }
 
 /// The spots from a file, and how many of them had no id and got a new one.
-typedef SpotsFile = ({List<Spot> spots, int newIds});
+/// [sentBy] is empty, unless another phone sent this list.
+typedef SpotsFile = ({List<Spot> spots, int newIds, String sentBy});
 
 /// Reads the contents of spots.csv.
 ///
@@ -50,6 +55,7 @@ SpotsFile readSpots(List<int> bytes) {
   final names = <String>{};
   final ids = <String>{};
   var newIds = 0;
+  var sentBy = '';
 
   for (final row in rows.skip(1)) {
     Never fail(String problem) =>
@@ -76,6 +82,7 @@ SpotsFile readSpots(List<int> bytes) {
       return value;
     }
 
+    sentBy = text('sent_by');
     final name = text('name');
     if (name.isEmpty) fail('the spot has no name.');
     if (!names.add(name.toUpperCase())) fail('the name $name is used twice.');
@@ -135,7 +142,8 @@ SpotsFile readSpots(List<int> bytes) {
         movedLon: movedLon,
         extra: {
           for (final MapEntry(:key, :value) in values.entries)
-            if (!spotColumns.contains(key)) key: value,
+            if (!spotColumns.contains(key) && !sentColumns.contains(key))
+              key: value,
         },
       ),
     );
@@ -144,17 +152,23 @@ SpotsFile readSpots(List<int> bytes) {
   if (spots.isEmpty) {
     throw const SpotsFileException('There are no spots in this file.');
   }
-  return (spots: spots, newIds: newIds);
+  return (spots: spots, newIds: newIds, sentBy: sentBy);
 }
 
 /// Writes a list that the laptop and Excel can read. Every column that came
-/// with the list is in it, also those that Lampion doesn't know.
-Uint8List writeSpots(List<Spot> spots) {
-  final columns = {...spotColumns, for (final s in spots) ...s.extra.keys};
+/// with the list is in it, also those that Lampion doesn't know. [sent] has
+/// the values of [sentColumns] if the list goes to the laptop.
+Uint8List writeSpots(List<Spot> spots, {Map<String, String> sent = const {}}) {
+  final columns = {
+    ...spotColumns,
+    for (final s in spots) ...s.extra.keys,
+    ...sent.keys,
+  };
   final text = StringBuffer('\uFEFF')..writeln(columns.map(_cell).join(','));
   for (final spot in spots) {
     final values = {
       ...spot.extra,
+      ...sent,
       'id': spot.id,
       'name': spot.name,
       'code': spot.code,
