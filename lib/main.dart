@@ -1,9 +1,13 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'map_screen.dart';
 import 'spot_store.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Sideways, the keyboard covers the code and "Save".
+  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   runApp(MainApp(store: SpotStore()));
 }
 

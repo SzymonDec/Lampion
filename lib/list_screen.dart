@@ -10,13 +10,19 @@ List<Spot> flagsOf(List<Spot> spots) => [
     if (spot.kind == Kind.flag) spot,
 ];
 
+/// Where the courses begin and end. They are shown, but never hung.
+List<Spot> startsAndFinishes(List<Spot> spots) => [
+  for (final spot in spots)
+    if (spot.kind == Kind.start || spot.kind == Kind.finish) spot,
+];
+
 /// For example "Hung: 2 of 5".
 String hungText(List<Spot> flags) => Texts.hung(
   flags.where((f) => f.status != Status.planned).length,
   flags.length,
 );
 
-/// All flags in a list, one tap away from the map.
+/// All flags in a list, one tap away from the map. Start and finish come last.
 class ListScreen extends StatelessWidget {
   const ListScreen({super.key, required this.spots, required this.onTap});
 
@@ -30,14 +36,15 @@ class ListScreen extends StatelessWidget {
     valueListenable: spots,
     builder: (context, spots, _) {
       final flags = flagsOf(spots);
+      final rows = [...flags, ...startsAndFinishes(spots)];
       return Scaffold(
         appBar: AppBar(title: Text(hungText(flags))),
         body: SafeArea(
           child: ListView.separated(
-            itemCount: flags.length,
+            itemCount: rows.length,
             separatorBuilder: (_, _) => const Divider(height: 1),
             itemBuilder: (_, i) =>
-                FlagRow(flags[i], onTap: () => onTap(flags[i])),
+                FlagRow(rows[i], onTap: () => onTap(rows[i])),
           ),
         ),
       );
@@ -45,7 +52,7 @@ class ListScreen extends StatelessWidget {
   );
 }
 
-/// One flag: its name, code and person, with the note below.
+/// One flag: its code or name and the person, with the note below.
 class FlagRow extends StatelessWidget {
   const FlagRow(this.flag, {super.key, required this.onTap});
 
@@ -64,7 +71,12 @@ class FlagRow extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              hung ? Icons.check_circle : Icons.radio_button_unchecked,
+              switch (flag.kind) {
+                Kind.start => Icons.change_history,
+                Kind.finish => Icons.adjust,
+                _ when hung => Icons.check_circle,
+                _ => Icons.radio_button_unchecked,
+              },
               size: 32,
               color: hung ? Colors.green : null,
             ),
@@ -75,15 +87,7 @@ class FlagRow extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Text(flag.label, style: bold),
-                      const SizedBox(width: 16),
-                      // A new flag shows its code instead of its name.
-                      Expanded(
-                        child: Text(
-                          flag.label == flag.code ? '' : flag.code,
-                          style: bold,
-                        ),
-                      ),
+                      Expanded(child: Text(flag.label, style: bold)),
                       Flexible(child: Text(flag.person, style: normal)),
                     ],
                   ),

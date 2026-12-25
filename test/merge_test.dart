@@ -45,6 +45,14 @@ void main() {
     expect((spot.code, spot.hungLat, spot.note), ('AB', 52.2, 'ditch; loose'));
   });
 
+  test('a hanging I took back does not return with an older list', () {
+    final back = hung.notHung();
+    expect(mergeLists([back], [hung]).spots.single.status, Status.planned);
+    // Someone else hung it later. That is another hanging.
+    final other = plan.hang(code: 'QZ', at: DateTime(2028));
+    expect(mergeLists([back], [other]).spots.single.code, 'QZ');
+  });
+
   group('a flag I moved', () {
     final moved = plan.movedTo((lat: 52.11, lon: 19.61));
 

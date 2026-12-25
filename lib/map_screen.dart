@@ -132,7 +132,12 @@ class _MapScreenState extends State<MapScreen> {
       });
     } catch (e) {
       debugPrint('Could not read the saved map: $e');
-      if (mounted) setState(() => _mapFailed = true);
+      if (!mounted) return;
+      setState(() {
+        // The old map may belong to another event.
+        _map = null;
+        _mapFailed = true;
+      });
     }
   }
 
@@ -280,6 +285,8 @@ class _MapScreenState extends State<MapScreen> {
   /// Shows the event that is open now. It may be another one than before.
   Future<void> _loadEvent() async {
     _chosenId = null;
+    // An old "Undo" would put the old flag back over the new list.
+    if (mounted) ScaffoldMessenger.of(context).clearSnackBars();
     await _loadSpots();
     await _loadMap();
   }
@@ -387,7 +394,7 @@ class _MapScreenState extends State<MapScreen> {
       MoveScreen(
         flag: flag,
         others: [
-          for (final f in _flags)
+          for (final f in _onMap)
             if (f.id != id) f,
         ],
         store: widget.store,
@@ -426,7 +433,7 @@ class _MapScreenState extends State<MapScreen> {
     _adding = true;
     final saved = await _pushWithGps<SavedFlag>(
       NewFlagScreen(
-        flags: _flags,
+        flags: _onMap,
         store: widget.store,
         map: map,
         me: _me,
@@ -494,7 +501,12 @@ class _MapScreenState extends State<MapScreen> {
   void _onTapInList(Spot flag) {
     final map = _map?.map;
     final (:lat, :lon) = flag.place;
-    if (map == null) {
+    if (flag.kind != Kind.flag && !(map?.contains(lat, lon) ?? false)) {
+      // A start or finish has no page of its own.
+      _showShortly(
+        map == null ? Texts.noMapYet : Texts.flagOutside(flag.label),
+      );
+    } else if (map == null) {
       _openFlag(flag);
     } else if (!map.contains(lat, lon)) {
       // The message comes second, because opening a screen clears them.
@@ -542,6 +554,9 @@ class _MapScreenState extends State<MapScreen> {
   // ---------- What is on the screen ----------
 
   List<Spot> get _flags => flagsOf(_spots.value);
+
+  /// Start and finish come first, so that the flags are drawn above them.
+  List<Spot> get _onMap => [...startsAndFinishes(_spots.value), ..._flags];
 
   @override
   Widget build(BuildContext context) {
@@ -621,7 +636,7 @@ class _MapScreenState extends State<MapScreen> {
             child: MapView(
               key: _mapView,
               saved: _map!,
-              flags: _flags,
+              flags: _onMap,
               me: _me,
               chosenId: _chosenId,
               onTap: _onTapOnMap,

@@ -33,7 +33,7 @@ class Spot {
   /// Permanent and hidden. Never changes.
   final String id;
 
-  /// A temporary label, such as S12. This is not the control number.
+  /// A temporary label, such as 12. This is not the control number.
   final String name;
 
   /// The letters on the flag. Empty until the flag is hung.
@@ -68,9 +68,13 @@ class Spot {
   /// True if this flag was added on a phone, and not planned on the laptop.
   bool get isNew => _newName.hasMatch(name);
 
-  /// What the user calls this flag. A new flag is known by its code, because
-  /// nobody ever sees its name.
-  String get label => isNew && code.isNotEmpty ? code : name;
+  /// What the user calls this flag: the code on it, or its number until it
+  /// hangs, such as (12). Older lists have S12 instead of 12.
+  String get label {
+    if (code.isNotEmpty) return code;
+    final number = _number.firstMatch(name)?.group(1);
+    return number == null ? name : '($number)';
+  }
 
   /// Columns that Lampion doesn't know, kept so that nothing is lost.
   final Map<String, String> extra;
@@ -94,8 +98,25 @@ class Spot {
   }
 
   /// Back to planned, for when "Hung" was a mistake.
-  Spot notHung() =>
-      _with(code: '', status: Status.planned, hung: (at: '', fix: null));
+  ///
+  /// The laptop may have this hanging already. The time tells it which one was
+  /// taken back, so it never removes a flag that someone else has hung.
+  Spot notHung() => _with(
+    code: '',
+    status: Status.planned,
+    hung: (at: '', fix: null),
+    extra: hungAt.isEmpty
+        ? extra
+        : {
+            ...extra,
+            _takenBack: [...?extra[_takenBack]?.split('|'), hungAt].join('|'),
+          },
+  );
+
+  /// True if [other] shows this flag hanging, but that was a mistake that was
+  /// taken back here.
+  bool tookBack(Spot other) =>
+      extra[_takenBack]?.split('|').contains(other.hungAt) ?? false;
 
   /// The same flag at another place on the map. Null means the planned place.
   /// The planned place itself stays as it was.
@@ -123,6 +144,7 @@ class Spot {
     String? note,
     ({String at, Fix? fix})? hung,
     ({Place? place})? moved,
+    Map<String, String>? extra,
   }) => Spot(
     id: id,
     name: name ?? this.name,
@@ -139,9 +161,15 @@ class Spot {
     hungAt: hung == null ? hungAt : hung.at,
     movedLat: moved == null ? movedLat : moved.place?.lat,
     movedLon: moved == null ? movedLon : moved.place?.lon,
-    extra: extra,
+    extra: extra ?? this.extra,
   );
 }
+
+/// The column with the times of the hangings that were taken back.
+const _takenBack = 'taken_back';
+
+/// The number of a planned flag: 4, or S4 in an older list.
+final _number = RegExp(r'^S?(\d+(-\d+)*)$', caseSensitive: false);
 
 /// New-1, New-2 and so on.
 final _newName = RegExp(r'^New-(\d+)$', caseSensitive: false);

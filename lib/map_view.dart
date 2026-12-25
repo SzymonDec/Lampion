@@ -177,6 +177,7 @@ class MapViewState extends State<MapView> {
     if (onTap == null) return;
     final near = <(double, Spot)>[];
     for (final flag in widget.flags) {
+      if (flag.kind != Kind.flag) continue;
       final (:lat, :lon) = flag.place;
       final onScreen = MatrixUtils.transformPoint(
         _view!.value,
@@ -334,7 +335,8 @@ class _FlagPlaces extends FlowDelegate {
 }
 
 /// A flag on the map. Not hung: an empty circle with its name. Hung: a filled
-/// circle with a tick and the code.
+/// circle with a tick and the code. A start is a triangle and a finish is two
+/// circles, as on every orienteering map.
 class FlagMark extends StatelessWidget {
   const FlagMark(this.flag, {super.key, this.chosen = false});
 
@@ -365,14 +367,34 @@ class FlagMark extends StatelessWidget {
                   )
                 : null,
           ),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: hung ? green : null,
-            border: Border.all(color: hung ? Colors.white : purple, width: 3),
-          ),
-          child: hung
-              ? const Icon(Icons.check, size: 20, color: Colors.white)
-              : null,
+          decoration: flag.kind == Kind.start
+              ? null
+              : BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: hung ? green : null,
+                  border: Border.all(
+                    color: hung ? Colors.white : purple,
+                    width: 3,
+                  ),
+                ),
+          child: switch (flag.kind) {
+            Kind.start => const Icon(
+              Icons.change_history,
+              size: size,
+              color: purple,
+            ),
+            Kind.finish => const Icon(
+              Icons.circle_outlined,
+              size: 20,
+              color: purple,
+            ),
+            _ when hung => const Icon(
+              Icons.check,
+              size: 20,
+              color: Colors.white,
+            ),
+            _ => null,
+          },
         ),
         const SizedBox(width: 2),
         Container(
@@ -382,7 +404,7 @@ class FlagMark extends StatelessWidget {
             borderRadius: BorderRadius.circular(4),
           ),
           child: Text(
-            hung && flag.code.isNotEmpty ? flag.code : flag.name,
+            flag.label,
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,

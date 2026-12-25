@@ -21,7 +21,7 @@ void main() {
   });
 
   /// Starts the app and opens the flag called [name].
-  Future<void> open(WidgetTester tester, [String name = 'S1']) async {
+  Future<void> open(WidgetTester tester, [String name = '(1)']) async {
     tester.view.physicalSize = const Size(1080, 3600);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -203,10 +203,10 @@ void main() {
         hungAt: at.toIso8601String().substring(0, 19),
       ),
     ];
-    await open(tester);
+    await open(tester, 'AB');
     expect(find.text('Saved, hung at 06:05'), findsOneWidget);
     await tap(tester, 'Back');
-    await tap(tester, 'S2');
+    await tap(tester, 'CD');
     expect(find.text('Saved, hung at 06:05'), findsOneWidget);
   });
 
@@ -238,7 +238,7 @@ void main() {
     ];
     await open(tester);
     await hang(tester, 'ab');
-    expect(find.text('AB is already on S2.'), findsOneWidget);
+    expect(find.text('AB is already on another flag.'), findsOneWidget);
     await tap(tester, 'Change it');
     expect(store.saved.first.status, Status.planned);
 
@@ -316,7 +316,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Your photo of S2 is saved.'), findsOneWidget);
+    expect(find.text('Your photo of (2) is saved.'), findsOneWidget);
     expect(store.photos.keys, ['s2']);
   });
 }

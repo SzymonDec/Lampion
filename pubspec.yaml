@@ -1,5 +1,5 @@
 name: lampion
-description: "A new Flutter project."
+description: "Hang orienteering flags from a list, on a map, without internet."
 publish_to: 'none'
 version: 0.1.0+1
 

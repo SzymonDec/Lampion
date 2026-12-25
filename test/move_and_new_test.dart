@@ -31,7 +31,12 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(
       MaterialApp(
-        home: MapScreen(store: store, gps: gps, camera: FakeCamera()),
+        home: MapScreen(
+          store: store,
+          gps: gps,
+          camera: FakeCamera(),
+          pickFiles: () async => [File('examples/spots.csv').readAsBytesSync()],
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -91,7 +96,7 @@ void main() {
       tester,
     ) async {
       await startApp(tester);
-      await openMove(tester, 'S3');
+      await openMove(tester, '(3)');
       expect(between(cross(tester), spot('S3').place), lessThan(0.1));
       expect(find.text('0 m from the plan'), findsOneWidget);
 
@@ -105,7 +110,7 @@ void main() {
       await tap(tester, 'Set here');
       expect(between(spot('S3').place, place), lessThan(0.1));
       expect((spot('S3').lat, spot('S3').lon), (52.0995, 19.5982));
-      expect(find.text('S3 moved ${metres.round()} m'), findsOneWidget);
+      expect(find.text('(3) moved ${metres.round()} m'), findsOneWidget);
 
       await tap(tester, 'Undo');
       expect((spot('S3').movedLat, spot('S3').movedLon), (null, null));
@@ -114,7 +119,7 @@ void main() {
 
     testWidgets('"Undo" goes away after 10 seconds', (tester) async {
       await startApp(tester);
-      await openMove(tester, 'S3');
+      await openMove(tester, '(3)');
       await drag(tester, const Offset(60, 0));
       await tap(tester, 'Set here');
       await tester.pump(const Duration(seconds: 9));
@@ -127,10 +132,23 @@ void main() {
 
     testWidgets('"Undo" goes away when I open something else', (tester) async {
       await startApp(tester);
-      await openMove(tester, 'S3');
+      await openMove(tester, '(3)');
       await drag(tester, const Offset(60, 0));
       await tap(tester, 'Set here');
       await tap(tester, 'List');
+      expect(find.text('Undo'), findsNothing);
+    });
+
+    testWidgets('"Undo" goes away when I open a newer list', (tester) async {
+      await startApp(tester);
+      await openMove(tester, '(3)');
+      await drag(tester, const Offset(60, 40));
+      await tap(tester, 'Set here');
+      expect(find.text('Undo'), findsOneWidget);
+      await tester.tap(find.byType(PopupMenuButton<void>));
+      await tester.pumpAndSettle();
+      await tap(tester, 'Open map and list');
+      await tap(tester, 'OK');
       expect(find.text('Undo'), findsNothing);
     });
 
@@ -140,7 +158,7 @@ void main() {
         for (final s in store.saved) s.name == 'S3' ? s.movedTo(first) : s,
       ];
       await startApp(tester);
-      await openMove(tester, 'S3');
+      await openMove(tester, '(3)');
       await drag(tester, const Offset(60, 0));
       await tap(tester, 'Set here');
       expect(spot('S3').place, isNot(first));
@@ -152,10 +170,10 @@ void main() {
       tester,
     ) async {
       await startApp(tester);
-      await openMove(tester, 'S3');
+      await openMove(tester, '(3)');
       await drag(tester, const Offset(60, 0));
       await tap(tester, 'Cancel');
-      await openMove(tester, 'S3');
+      await openMove(tester, '(3)');
       await tap(tester, 'Set here');
       expect(spot('S3').movedLat, isNull);
       expect(find.text('Undo'), findsNothing);
@@ -165,7 +183,7 @@ void main() {
       tester,
     ) async {
       await startApp(tester);
-      await openMove(tester, 'S3');
+      await openMove(tester, '(3)');
       await tester.tap(find.text('Use my position'));
       await tester.pump();
       expect(find.text('Looking for your position...'), findsOneWidget);
@@ -202,7 +220,7 @@ void main() {
       expect((spot('S3').code, spot('S3').hungLat), ('AB', 52.0996));
 
       await tap(tester, 'List');
-      await tap(tester, 'S3');
+      await tap(tester, 'AB');
       await tester.tapAt(tester.getCenter(find.byType(MapView)));
       await tester.pumpAndSettle();
       expect(find.textContaining('m from the plan'), findsOneWidget);
@@ -217,14 +235,14 @@ void main() {
       tester,
     ) async {
       await startApp(tester);
-      await openMove(tester, 'S3');
+      await openMove(tester, '(3)');
       await drag(tester, const Offset(60, 0));
       final place = cross(tester);
       store.saveFails = true;
       await tap(tester, 'Set here');
       expect(find.text('NOT saved'), findsOneWidget);
       await tap(tester, 'OK');
-      expect(find.text('Move S3'), findsOneWidget);
+      expect(find.text('Move (3)'), findsOneWidget);
       store.saveFails = false;
       await tap(tester, 'Set here');
       expect(between(spot('S3').place, place), lessThan(0.1));
@@ -389,7 +407,10 @@ void main() {
       await tap(tester, 'New flag');
       await tester.enterText(field('Code'), 'ab');
       await tap(tester, 'Save');
-      expect(find.text('AB is already on S3. Save anyway?'), findsOneWidget);
+      expect(
+        find.text('AB is already on another flag: by the path. Save anyway?'),
+        findsOneWidget,
+      );
       await tap(tester, 'Change it');
       expect(store.saved, hasLength(7));
       expect(find.text('ab'), findsOneWidget);
@@ -405,8 +426,8 @@ void main() {
       await tester.enterText(field('Code'), 'X1');
       await tester.enterText(field('Note (optional)'), 'wet');
       await tap(tester, 'Save');
-      expect(find.text('Is this S1, top of the knoll?'), findsOneWidget);
-      await tap(tester, 'Yes, hang S1');
+      expect(find.text('Is this (1), top of the knoll?'), findsOneWidget);
+      await tap(tester, 'Yes, hang (1)');
 
       expect(store.saved, hasLength(7), reason: 'no new row');
       final s = spot('S1');
@@ -431,7 +452,7 @@ void main() {
       final place = cross(tester);
       await tester.enterText(field('Code'), 'X1');
       await tap(tester, 'Save');
-      await tap(tester, 'Yes, hang S1');
+      await tap(tester, 'Yes, hang (1)');
       expect(between(spot('S1').place, place), lessThan(0.1));
       expect((spot('S1').lat, spot('S1').lon), (52.1012, 19.6010));
     });
@@ -461,8 +482,11 @@ void main() {
       await tap(tester, 'New flag');
       await tester.enterText(field('Code'), 'AB');
       await tap(tester, 'Save');
-      expect(find.text('AB is already on S3.'), findsOneWidget);
-      expect(find.textContaining('Is this S1'), findsOneWidget);
+      expect(
+        find.text('AB is already on another flag: by the path.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Is this (1)'), findsOneWidget);
       await tap(tester, 'Change the code');
       expect(store.saved, hasLength(7));
       await tap(tester, 'Save');
@@ -576,10 +600,10 @@ void main() {
       tester,
     ) async {
       await startApp(tester);
-      await tap(tester, 'S3');
+      await tap(tester, '(3)');
       await tester.enterText(find.byType(TextField), 'AB');
       await startApp(tester);
-      await tap(tester, 'S3');
+      await tap(tester, '(3)');
       expect(find.text('AB'), findsOneWidget);
       expect(spot('S3').status, Status.planned);
       await tap(tester, 'Hung');
@@ -593,7 +617,7 @@ void main() {
     await startApp(tester);
     expect(find.text('New flag'), findsNothing);
     await tap(tester, 'List');
-    await tap(tester, 'S3');
+    await tap(tester, '(3)');
     expect(find.text('Move'), findsNothing);
   });
 
