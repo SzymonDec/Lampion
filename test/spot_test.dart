@@ -76,6 +76,44 @@ void main() {
     );
   });
 
+  test('a moved flag keeps its planned place, and can go back', () {
+    final moved = planned.movedTo((lat: 52.15, lon: 19.65));
+    expect(moved.place, (lat: 52.15, lon: 19.65));
+    expect((moved.lat, moved.lon), (52.1, 19.6));
+    expect(
+      (moved.status, moved.code, moved.note),
+      (Status.planned, '', 'ditch'),
+    );
+
+    // Hanging and correcting don't move it.
+    final hung = moved.hang(code: 'AB', at: at, fix: near).withCode('CD');
+    expect(hung.place, moved.place);
+    expect(hung.notHung().place, moved.place);
+
+    final back = hung.movedTo(null);
+    expect((back.movedLat, back.movedLon), (null, null));
+    expect(back.place, (lat: 52.1, lon: 19.6));
+    expect((back.code, back.hungLat, back.accuracy), ('CD', 52.2, 20));
+  });
+
+  test('a new note goes after the old one', () {
+    expect(planned.withMoreNote(' wet ').note, 'ditch; wet');
+    expect(planned.withMoreNote('  ').note, 'ditch');
+  });
+
+  test('gives the next name to a new flag', () {
+    expect(nextNewName([]), 'New-1');
+    expect(nextNewName(['S1', 'New-1', 'New-3', 'New-x']), 'New-4');
+    expect(nextNewName(['new-9', 'New-10']), 'New-11');
+  });
+
+  test('a new flag is called by its code', () {
+    const flag = Spot(id: 's1', name: 'New-1', lat: 52.1, lon: 19.6);
+    expect((flag.isNew, flag.label), (true, 'New-1'));
+    expect(flag.withCode('AB').label, 'AB');
+    expect((planned.isNew, planned.withCode('AB').label), (false, 'S1'));
+  });
+
   test('finds a repeated code, but not on the flag itself', () {
     final spots = [planned.hang(code: 'AB', at: at)];
     expect(spotWithCode(spots, 'ab', exceptId: 'other')?.name, 'S1');

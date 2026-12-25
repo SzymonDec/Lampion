@@ -5,12 +5,10 @@ import 'dart:typed_data';
 import 'package:sqflite/sqflite.dart';
 
 import 'event_map.dart';
+import 'merge.dart';
 import 'spot.dart';
-
-/// There is already a saved list, and it must not be replaced.
-class ListExistsException implements Exception {
-  const ListExistsException();
-}
+import 'spots_csv.dart';
+import 'texts.dart';
 
 /// The photo is too large for the database to give it back.
 class PhotoTooLargeException implements Exception {
@@ -23,11 +21,34 @@ class PhotoTooLargeException implements Exception {
 /// The saved map, and the file with its picture.
 typedef SavedMap = ({EventMap map, File picture});
 
+/// One event on this phone. [isSent] is true if nothing has changed since the
+/// list was sent, or since it was opened.
+typedef SavedEvent = ({
+  int id,
+  String name,
+  List<Spot> spots,
+  bool isOpen,
+  bool isSent,
+});
+
+/// What happened to a list from a file: [merged] with the event it belongs
+/// to, and if that is [another] event than the one that was open.
+typedef SavedList = ({Merged merged, bool another});
+
 /// Android can't read a row of more than 2 MB. Our photos are far smaller.
 const maxPhotoBytes = 1500000;
 
+/// The draft of a flag that is not in the list yet.
+const newFlagDraft = 'new';
+
+/// Where the last part of the file name is kept, such as "kuba".
+const senderDraft = 'sender';
+
 /// Keeps the list and the photos in a database on the phone. The map picture is
 /// a file next to it, because it is too large for the database.
+///
+/// There can be several events. One of them is open, and every function works
+/// on that one, unless it says something else.
 class SpotStore {
   /// Tests give their own [factory] and [path], to use a database on the
   /// laptop.
@@ -41,7 +62,7 @@ class SpotStore {
       .openDatabase(
         _path,
         options: OpenDatabaseOptions(
-          version: 4,
+          version: 6,
           // Wait until each change is really written, in case the battery dies.
           onConfigure: (db) => db.execute('PRAGMA synchronous = FULL'),
           onCreate: (db, _) async {
@@ -49,47 +70,115 @@ class SpotStore {
             await _createPhotos(db);
             await _addMap(db);
             await _addHistory(db);
+            await _addDrafts(db);
+            await _addEvents(db);
           },
-          // Version 1 had no photos, version 2 no map and version 3 no
-          // history. The list and the photos stay as they are.
+          // Version 1 had no photos, version 2 no map, version 3 no history,
+          // version 4 no drafts and version 5 only one event. The list and the
+          // photos stay as they are.
           onUpgrade: (db, old, _) async {
             if (old < 2) await _createPhotos(db);
             if (old < 3) await _addMap(db);
             if (old < 4) await _addHistory(db);
+            if (old < 5) await _addDrafts(db);
+            if (old < 6) await _addEvents(db);
           },
         ),
       );
 
   /// Every saved spot, in the order of the file. Empty if there is no list.
+  /// Flags that were hidden with [hide] are left out.
   Future<List<Spot>> load() async {
     final db = await _database;
-    final rows = await db.query('spots', orderBy: 'position');
+    return _load(db, await _openEvent(db));
+  }
+
+  Future<List<Spot>> _load(DatabaseExecutor db, int event) async {
+    final rows = await db.query(
+      'spots',
+      where: 'hidden = 0 AND event = ?',
+      whereArgs: [event],
+      orderBy: 'position',
+    );
     return [for (final row in rows) _fromRow(row)];
   }
 
   /// Saves a list from a file. Either every spot is saved, or none.
   ///
-  /// Throws a [ListExistsException] if there is a list already.
-  Future<void> saveNewList(List<Spot> spots) async {
+  /// The hidden ids tell which event it belongs to. That event is updated and
+  /// opened. If no event knows any of these ids, this is a new event.
+  Future<SavedList> saveList(List<Spot> plan) async {
     final db = await _database;
-    await db.transaction((change) async {
-      final saved = await change.query('spots', columns: ['id'], limit: 1);
-      if (saved.isNotEmpty) throw const ListExistsException();
-      for (final spot in spots) {
-        await change.insert('spots', _toRow(spot));
+    return db.transaction((action) async {
+      final ids = {for (final spot in plan) spot.id};
+      final rows = await action.query('spots', orderBy: 'position');
+      final known = {
+        for (final row in rows)
+          if (ids.contains(row['id'])) row['event'] as int,
+      };
+      if (known.length > 1) throw const SpotsFileException(Texts.twoEvents);
+
+      final before = await _openEvent(action);
+      final isEmpty = !rows.any((row) => row['event'] == before);
+      final int event;
+      if (known.isNotEmpty) {
+        event = known.single;
+      } else if (isEmpty) {
+        event = before;
+      } else {
+        event = await action.insert('events', {'opened': 0, 'sent': ''});
       }
+      await _setOpen(action, event);
+
+      // Hidden spots count too: a spot that is in the plan again comes back.
+      final old = [
+        for (final row in rows)
+          if (row['event'] == event) row,
+      ];
+      final wasSent = old.isEmpty || await _isSent(action, event);
+      final merged = mergeLists([
+        for (final row in old)
+          if (row['hidden'] == 0 || ids.contains(row['id'])) _fromRow(row),
+      ], plan);
+      final oldById = {for (final row in old) row['id']: row};
+      for (final spot in merged.spots) {
+        final row = {..._toRow(spot), 'event': event, 'hidden': 0};
+        final was = oldById[spot.id];
+        if (was == null) {
+          await action.insert('spots', row);
+        } else if (row.entries.any((e) => was[e.key] != e.value)) {
+          await _writeHistory(action, _fromRow(was));
+          await _change(action, spot.id, row);
+        }
+      }
+      for (final spot in merged.removed) {
+        await _hide(action, spot);
+      }
+      if (wasSent) {
+        await _setSent(action, event, writeSpots(await _load(action, event)));
+      }
+      return (merged: merged, another: event != before);
     });
   }
+
+  Future<void> _change(
+    Transaction action,
+    String id,
+    Map<String, Object?> values,
+  ) => action.update('spots', values, where: 'id = ?', whereArgs: [id]);
 
   /// Changes one spot, for example `update(id, (s) => s.withCode('AB'))`.
   ///
   /// It reads the spot, changes it and saves it as one action, so nothing can
   /// come in between. What the spot was before goes to the history, and with
   /// [removePhoto] its photo too. Nothing is really erased.
+  ///
+  /// [removeDraft] is the draft that this change finishes.
   Future<void> update(
     String id,
     Spot Function(Spot spot) change, {
     bool removePhoto = false,
+    String? removeDraft,
   }) async {
     final db = await _database;
     await db.transaction((action) async {
@@ -101,21 +190,97 @@ class SpotStore {
       final before = _fromRow(rows.single);
       final after = change(before);
       if (!identical(after, before)) {
-        await action.insert('history', {
-          'spot_id': id,
-          'changed_at': timeWithOffset(DateTime.now()),
-          'before': jsonEncode(_toRow(before)),
-        });
-        await action.update(
-          'spots',
-          _toRow(after),
-          where: 'id = ?',
-          whereArgs: [id],
-        );
+        await _writeHistory(action, before);
+        await _change(action, id, _toRow(after));
       }
       if (removePhoto) await _movePhotoToHistory(action, id);
+      if (removeDraft != null) await _deleteDraft(action, removeDraft);
     });
   }
+
+  /// Adds a flag that [make] builds from its name, New-1, New-2 and so on.
+  /// The draft of this flag is finished, so it goes away in the same action.
+  Future<Spot> addNewFlag(Spot Function(String name) make) async {
+    final db = await _database;
+    return db.transaction((action) async {
+      // Hidden flags count too, so that a name is never used twice.
+      final event = await _openEvent(action);
+      final rows = await action.query(
+        'spots',
+        columns: ['name'],
+        where: 'event = ?',
+        whereArgs: [event],
+      );
+      final flag = make(
+        nextNewName([for (final row in rows) row['name'] as String]),
+      );
+      await action.insert('spots', {..._toRow(flag), 'event': event});
+      await _deleteDraft(action, newFlagDraft);
+      return flag;
+    });
+  }
+
+  /// Hides a flag that was added by mistake. It stays in the database.
+  Future<void> hide(String id) async {
+    final db = await _database;
+    await db.transaction((action) async {
+      final rows = await action.query(
+        'spots',
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      await _hide(action, _fromRow(rows.single));
+    });
+  }
+
+  Future<void> _hide(Transaction action, Spot spot) async {
+    await _writeHistory(action, spot);
+    await _change(action, spot.id, {'hidden': 1});
+  }
+
+  Future<void> _writeHistory(Transaction action, Spot before) =>
+      action.insert('history', {
+        'spot_id': before.id,
+        'changed_at': timeWithOffset(DateTime.now()),
+        'before': jsonEncode(_toRow(before)),
+      });
+
+  /// What the user typed but didn't save yet, or null. [key] is the id of a
+  /// flag, or [newFlagDraft].
+  Future<Map<String, Object?>?> loadDraft(String key) async {
+    final db = await _database;
+    final rows = await db.query(
+      'drafts',
+      where: 'key = ?',
+      whereArgs: [await _draftKey(db, key)],
+    );
+    if (rows.isEmpty) return null;
+    return (jsonDecode(rows.single['contents'] as String) as Map).cast();
+  }
+
+  /// Saves a draft instead of the older one. Null removes it.
+  Future<void> saveDraft(String key, Map<String, Object?>? contents) async {
+    final db = await _database;
+    await db.transaction((action) async {
+      await _deleteDraft(action, key);
+      if (contents == null) return;
+      await action.insert('drafts', {
+        'key': await _draftKey(action, key),
+        'contents': jsonEncode(contents),
+      });
+    });
+  }
+
+  Future<void> _deleteDraft(Transaction action, String key) async =>
+      action.delete(
+        'drafts',
+        where: 'key = ?',
+        whereArgs: [await _draftKey(action, key)],
+      );
+
+  /// Each event has its own draft of a new flag.
+  Future<String> _draftKey(DatabaseExecutor db, String key) async =>
+      key == newFlagDraft ? '$key ${await _openEvent(db)}' : key;
 
   /// What a spot was before each change, the oldest first.
   Future<List<Spot>> history(String id) async {
@@ -188,7 +353,7 @@ class SpotStore {
   /// The saved map, or null if there is none.
   Future<SavedMap?> loadMap() async {
     final db = await _database;
-    final rows = await db.query('map');
+    final rows = await _mapOf(db, await _openEvent(db));
     if (rows.isEmpty) return null;
     final details = jsonDecode(rows.single['details'] as String) as Map;
     final picture = _nextToDatabase(db, rows.single['picture'] as String);
@@ -197,6 +362,9 @@ class SpotStore {
     }
     return (map: EventMap.fromJson(details.cast()), picture: picture);
   }
+
+  Future<List<Map<String, Object?>>> _mapOf(DatabaseExecutor db, int event) =>
+      db.query('map', where: 'event = ?', whereArgs: [event]);
 
   /// Saves a map instead of the old one. The flags don't change.
   ///
@@ -207,18 +375,29 @@ class SpotStore {
     final name = 'map-${DateTime.now().microsecondsSinceEpoch}.jpg';
     await _nextToDatabase(db, name).writeAsBytes(jpeg, flush: true);
     await db.transaction((action) async {
-      await action.delete('map');
-      await action.insert('map', {'details': jsonEncode(map), 'picture': name});
+      final event = await _openEvent(action);
+      await action.delete('map', where: 'event = ?', whereArgs: [event]);
+      await action.insert('map', {
+        'event': event,
+        'details': jsonEncode(map),
+        'picture': name,
+      });
     });
-    await _deleteOldPictures(db, keep: name);
+    await _deleteOldPictures(db);
   }
 
-  Future<void> _deleteOldPictures(Database db, {required String keep}) async {
+  /// Deletes the map pictures that no event uses.
+  Future<void> _deleteOldPictures(Database db) async {
+    final used = {
+      for (final row in await db.query('map')) row['picture'] as String,
+    };
     try {
       await for (final file in File(db.path).parent.list()) {
         final name = file.uri.pathSegments.last;
         final isPicture = RegExp(r'^map-\d+\.jpg$').hasMatch(name);
-        if (file is File && isPicture && name != keep) await file.delete();
+        if (file is File && isPicture && !used.contains(name)) {
+          await file.delete();
+        }
       }
     } on FileSystemException {
       // The new map is saved. We try again when the next map is opened.
@@ -227,6 +406,103 @@ class SpotStore {
 
   File _nextToDatabase(Database db, String name) =>
       File('${File(db.path).parent.path}/$name');
+
+  // ---------- Events ----------
+
+  /// The open event is the one that was opened last. There is always one, but
+  /// it may be empty.
+  Future<int> _openEvent(DatabaseExecutor db) async {
+    final rows = await db.query('events', orderBy: 'opened DESC', limit: 1);
+    return rows.single['id'] as int;
+  }
+
+  Future<void> _setOpen(DatabaseExecutor db, int event) => db.execute(
+    'UPDATE events SET opened = (SELECT MAX(opened) + 1 FROM events) '
+    'WHERE id = ?',
+    [event],
+  );
+
+  /// Every event with something in it, the open one first.
+  Future<List<SavedEvent>> events() async {
+    final db = await _database;
+    final open = await _openEvent(db);
+    final events = <SavedEvent>[];
+    for (final row in await db.query('events', orderBy: 'opened DESC')) {
+      final id = row['id'] as int;
+      final spots = await _load(db, id);
+      final map = (await _mapOf(db, id)).firstOrNull;
+      if (spots.isEmpty && map == null) continue;
+      events.add((
+        id: id,
+        name: map == null
+            ? ''
+            : (jsonDecode(map['details'] as String) as Map)['name'] as String,
+        spots: spots,
+        isOpen: id == open,
+        isSent: await _isSent(db, id),
+      ));
+    }
+    return events;
+  }
+
+  Future<void> openEvent(int id) async => _setOpen(await _database, id);
+
+  /// Remembers that the open event was sent as [file].
+  Future<void> markSent(Uint8List file) async {
+    final db = await _database;
+    await _setSent(db, await _openEvent(db), file);
+  }
+
+  Future<void> _setSent(DatabaseExecutor db, int event, Uint8List file) =>
+      db.update(
+        'events',
+        {'sent': utf8.decode(file)},
+        where: 'id = ?',
+        whereArgs: [event],
+      );
+
+  Future<bool> _isSent(DatabaseExecutor db, int event) async {
+    final rows = await db.query('events', where: 'id = ?', whereArgs: [event]);
+    final now = utf8.decode(writeSpots(await _load(db, event)));
+    return rows.single['sent'] == now;
+  }
+
+  /// Really deletes an event: its flags, their history, photos and the map.
+  Future<void> deleteEvent(int id) async {
+    final db = await _database;
+    await db.transaction((action) async {
+      const itsSpots = '(SELECT id FROM spots WHERE event = ?)';
+      for (final (table, column) in [
+        ('photos', 'spot_id'),
+        ('old_photos', 'spot_id'),
+        ('photo_started', 'spot_id'),
+        ('history', 'spot_id'),
+        ('drafts', 'key'),
+      ]) {
+        await action.delete(
+          table,
+          where: '$column IN $itsSpots',
+          whereArgs: [id],
+        );
+      }
+      await action.delete(
+        'drafts',
+        where: 'key = ?',
+        whereArgs: ['$newFlagDraft $id'],
+      );
+      for (final table in ['spots', 'map']) {
+        await action.delete(table, where: 'event = ?', whereArgs: [id]);
+      }
+      // An empty event stays, so that there is always one to open.
+      await action.update(
+        'events',
+        {'opened': 0, 'sent': ''},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    });
+    await _deleteOldPictures(db);
+  }
 
   Future<void> close() async => (await _database).close();
 }
@@ -282,6 +558,38 @@ Future<void> _addHistory(Database db) async {
       changed_at TEXT NOT NULL,
       jpeg BLOB NOT NULL
     )''');
+}
+
+/// New in version 5: text that is not finished yet, and flags that are hidden
+/// because they were added by mistake.
+Future<void> _addDrafts(Database db) async {
+  await db.execute(
+    'ALTER TABLE spots ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0',
+  );
+  await db.execute(
+    'CREATE TABLE drafts (key TEXT PRIMARY KEY, contents TEXT NOT NULL)',
+  );
+}
+
+/// New in version 6: more than one event. Everything that was on the phone
+/// belongs to event 1.
+Future<void> _addEvents(Database db) async {
+  await db.execute(
+    'CREATE TABLE events (id INTEGER PRIMARY KEY, '
+    'opened INTEGER NOT NULL, sent TEXT NOT NULL)',
+  );
+  await db.insert('events', {'id': 1, 'opened': 1, 'sent': ''});
+  for (final table in ['spots', 'map']) {
+    await db.execute(
+      'ALTER TABLE $table ADD COLUMN event INTEGER NOT NULL DEFAULT 1',
+    );
+  }
+  await db.update(
+    'drafts',
+    {'key': '$newFlagDraft 1'},
+    where: 'key = ?',
+    whereArgs: [newFlagDraft],
+  );
 }
 
 Map<String, Object?> _toRow(Spot spot) => {

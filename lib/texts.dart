@@ -1,3 +1,5 @@
+import 'spot.dart';
+
 /// The texts that the user sees, in one place, so that the app can be
 /// translated later. Only the messages about a bad list are still in
 /// spots_csv.dart.
@@ -12,14 +14,38 @@ abstract final class Texts {
   static const opening = 'Opening...';
   static const fileProblem = 'This file has a problem';
   static const notSaved = 'The file could not be opened and saved';
-  static const listExists = 'There is already a list';
-  static const listNotChanged = 'The saved list was not changed.';
+  static const twoEvents =
+      'This list has flags from two events. Nothing was changed.';
+  static const otherEvent = 'Another event';
+  static const otherEventText =
+      'This list belongs to another event, so that event is open now. The one '
+      'before it is still on the phone: tap the menu, then "Events".';
+  static const updated = 'The list is updated';
+  static String updatedText(
+    int added,
+    List<Spot> removed,
+    List<Spot> movedByBoth,
+  ) => [
+    'New: $added. Everything you hung is still here.',
+    if (removed.isNotEmpty) 'Not in the plan any more: ${_names(removed)}.',
+    if (movedByBoth.isNotEmpty)
+      'You moved ${_names(movedByBoth)}, but the plan has a new place too. '
+          'Your place is kept. To use the plan, open the flag and tap '
+          '"$backToPlan".',
+  ].join('\n\n');
+  static String _names(List<Spot> spots) =>
+      spots.map((s) => s.label).join(', ');
   static const newIds = 'New ids';
   static String newIdsText(int n) =>
       '$n spots had no id, so this phone made new ones. If several phones '
       'will use this list, add the ids on the laptop first.';
   static const wrongMap = 'Is this the right map?';
   static const wrongMapText = 'None of your flags are on it.';
+  static const mapNotOpened =
+      'None of your flags are on this map, so it was not opened. Open the map '
+      'of another event together with its list.';
+  static const mapWaits =
+      'The map was not opened, because the list has a problem.';
 
   // Problems with the map file
   static const notALampionMap = 'This is not a map made by Lampion.';
@@ -37,6 +63,34 @@ abstract final class Texts {
       'The saved map could not be read. Your flags are safe. '
       'Open the map file again.';
 
+  // Sending the list
+  static const send = 'Send the list';
+  static const fileName = 'Name of the file';
+  static const fileNameHelp =
+      'End it with your name. Every phone needs a different one.';
+  static const share = 'Share';
+  static const saveOnPhone = 'Save on this phone';
+  static const flagsFile = 'flags';
+  static String sent(String name) => 'Sent: $name';
+  static const notSent = 'The list was NOT sent';
+
+  // Events
+  static const events = 'Events';
+  static const noName = 'Event without a map';
+  static const open = 'Open now';
+  static const changesNotSent = 'Not sent yet';
+  static const delete = 'Delete';
+  static String deleteTitle(String name) => 'Delete $name?';
+  static const deleteText =
+      'Its flags, map and photos are deleted from this phone. Photos are only '
+      'here, because the list you send has no photos.';
+  static const reallyDelete = 'Your work is not sent!';
+  static String reallyDeleteText(String hung) =>
+      '$hung. Nobody else has your last changes. If you delete this event, '
+      'they are lost forever.';
+  static const deleteForever = 'Delete forever';
+  static const notDeleted = 'NOT deleted';
+
   // The map
   static String hung(int hung, int all) => 'Hung: $hung of $all';
   static const findMe = 'Find me';
@@ -51,13 +105,60 @@ abstract final class Texts {
   static const whichFlag = 'Which flag?';
   static String flagOutside(String name) => '$name is outside this map.';
 
+  // Moving a flag
+  static const move = 'Move';
+  static String moving(String name) => 'Move $name';
+  static String fromPlan(double metres) => '${distance(metres)} from the plan';
+  static const useMyPosition = 'Use my position';
+  static const setHere = 'Set here';
+  static const crossOutside = 'The cross is outside the map.';
+  static String moved(String name, double metres) =>
+      '$name moved ${distance(metres)}';
+  static const undo = 'Undo';
+  static const notUndone = 'NOT undone';
+  static const backToPlan = 'Back to the planned place';
+  static const backToPlanTitle = 'Back to the plan?';
+  static String backToPlanText(String name, double metres) =>
+      '$name goes back to its planned place, ${distance(metres)} away.';
+  static const yesBack = 'Yes, go back';
+
+  // A new flag
+  static const newFlag = 'New flag';
+  static const shortCode = 'Code';
+  static const note = 'Note (optional)';
+  static const save = 'Save';
+  static String crossFromGps(int metres) =>
+      'GPS: ±$metres m. Is the cross wrong? Move the map.';
+  static const crossByHand = 'The cross stays where you put it.';
+  static String crossFromDraft(String time) =>
+      'Not saved yet. The place is from $time.';
+  static const gpsNotGood = 'GPS is not good here.';
+  static const putCross = 'Put the cross in the right place.';
+  static String savedCode(String code) => 'Saved: $code';
+  static String alreadyOn(String code, String name) =>
+      '$code is already on $name.';
+  static const anotherNew = 'another new flag';
+  static const saveAnywayQuestion = 'Save anyway?';
+  static const saveAnyway = 'Save anyway';
+  static String isThis(Spot flag) => flag.note.isEmpty
+      ? 'Is this ${flag.label}?'
+      : 'Is this ${flag.label}, ${flag.note}?';
+  static const isOneOfThese = 'Is it one of these?';
+  static String yesHang(String name) => 'Yes, hang $name';
+  static const noNewFlag = 'No, new flag';
+  static const throwAwayTitle = 'Throw this flag away?';
+  static const throwAwayText = 'It is not saved yet.';
+  static const throwAway = 'Throw away';
+  static const keepWriting = 'Go on typing';
+
   // One flag
   static const planned = 'Not hung yet';
   static const isHung = 'Hung';
   static const collected = 'Collected';
-  static String away(double metres) => metres < 1000
-      ? '${metres.round()} m from you'
-      : '${(metres / 1000).toStringAsFixed(1)} km from you';
+  static String distance(double metres) => metres < 1000
+      ? '${metres.round()} m'
+      : '${(metres / 1000).toStringAsFixed(1)} km';
+  static String away(double metres) => '${distance(metres)} from you';
   static const back = 'Back';
   static const code = 'Code on the flag';
   static const hang = 'Hung';
@@ -66,10 +167,9 @@ abstract final class Texts {
   static const noCode = 'No code';
   static const noCodeText = 'Type the letters on the flag.';
   static const repeatedCode = 'Repeated code';
-  static String repeatedCodeText(String name, String code) =>
-      '$name already has the code $code.';
   static const useAnyway = 'Use it anyway';
   static const change = 'Change it';
+  static const changeCode = 'Change the code';
   static const flagNotSaved = 'NOT saved';
   static const saved = 'Saved';
   static String hungAt(String time) => 'hung at $time';

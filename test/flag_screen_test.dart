@@ -238,7 +238,7 @@ void main() {
     ];
     await open(tester);
     await hang(tester, 'ab');
-    expect(find.text('S2 already has the code AB.'), findsOneWidget);
+    expect(find.text('AB is already on S2.'), findsOneWidget);
     await tap(tester, 'Change it');
     expect(store.saved.first.status, Status.planned);
 

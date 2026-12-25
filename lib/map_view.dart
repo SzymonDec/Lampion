@@ -18,6 +18,9 @@ const labelWidth = 32.0;
 /// on the screen. They never zoom out.
 const closeMetres = 400.0;
 
+/// The middle of the map on the screen, and how much the map is zoomed.
+typedef MapMiddle = ({Place place, double zoom});
+
 /// The map with the flags and the user on it. It can be moved and zoomed.
 ///
 /// There are two ways to say where something is: in pixels of the picture,
@@ -30,8 +33,14 @@ class MapView extends StatefulWidget {
     required this.saved,
     required this.flags,
     required this.me,
-    required this.onTap,
+    this.onTap,
     this.chosenId,
+    this.start,
+    this.startClose = false,
+    this.cross,
+    this.oldPlace,
+    this.onMiddle,
+    this.onMovedByHand,
   });
 
   final SavedMap saved;
@@ -39,10 +48,29 @@ class MapView extends StatefulWidget {
   final MyPosition me;
 
   /// Called with the flags under the finger, the nearest first. Often empty.
-  final void Function(List<Spot> flags) onTap;
+  final void Function(List<Spot> flags)? onTap;
 
   /// The flag that was chosen in the list. It gets a yellow ring.
   final String? chosenId;
+
+  /// Where the map starts. Null shows all of it.
+  final MapMiddle? start;
+
+  /// Zooms in at the start as "Find me" does, if [start] shows more than that.
+  final bool startClose;
+
+  /// A cross in the middle of the screen, with this text beside it. It never
+  /// moves: the user moves the map under it. Null means no cross.
+  final String? cross;
+
+  /// A pale circle, where the flag was planned that is being moved.
+  final Place? oldPlace;
+
+  /// Called with the place under the cross each time it changes.
+  final void Function(Place middle)? onMiddle;
+
+  /// Called when the user starts to move or zoom the map with their fingers.
+  final VoidCallback? onMovedByHand;
 
   @override
   State<MapView> createState() => MapViewState();
@@ -51,7 +79,7 @@ class MapView extends StatefulWidget {
 class MapViewState extends State<MapView> {
   /// Where the map is now, and how much it is zoomed. Made when we know the
   /// size of the screen.
-  TransformationController? _view;
+  _View? _view;
   Size _size = Size.zero;
 
   @override
@@ -82,6 +110,47 @@ class MapViewState extends State<MapView> {
 
   double get _maxZoom => max(5, max(_closeZoom, _minZoom) * 2);
 
+  /// What is in the middle of the screen now. Null before the first drawing.
+  MapMiddle? get middle {
+    final view = _view;
+    if (view == null) return null;
+    final p = view.toScene(_size.center(Offset.zero));
+    return (
+      place: widget.saved.map.toPosition(p.dx, p.dy),
+      zoom: view.value.getMaxScaleOnAxis(),
+    );
+  }
+
+  void _onView() {
+    if (middle case (:final place, zoom: _)) widget.onMiddle?.call(place);
+  }
+
+  /// The map gets smaller when the keyboard opens. The same place must stay in
+  /// the middle, or the cross would suddenly point at another one.
+  void _resize(Size size) {
+    final view = _view;
+    if (view == null) {
+      _size = size;
+      _view = _View(_firstView())..addListener(_onView);
+    } else if (size != _size) {
+      final point = view.toScene(_size.center(Offset.zero));
+      _size = size;
+      final zoom = max(view.value.getMaxScaleOnAxis(), _minZoom);
+      view.changeQuietly(_lookAt(point, zoom));
+    }
+  }
+
+  Matrix4 _firstView() {
+    final map = widget.saved.map;
+    final start = widget.start;
+    if (start == null) {
+      return _lookAt(Offset(map.width / 2, map.height / 2), _minZoom);
+    }
+    final close = widget.startClose ? _closeZoom : 0.0;
+    final zoom = max(start.zoom, close).clamp(_minZoom, _maxZoom);
+    return _lookAt(_onPicture(start.place.lat, start.place.lon), zoom);
+  }
+
   Offset _onPicture(double lat, double lon) {
     final p = widget.saved.map.toPixel(lat, lon);
     return Offset(p.x, p.y);
@@ -104,6 +173,8 @@ class MapViewState extends State<MapView> {
   }
 
   void _onTapUp(TapUpDetails details) {
+    final onTap = widget.onTap;
+    if (onTap == null) return;
     final near = <(double, Spot)>[];
     for (final flag in widget.flags) {
       final (:lat, :lon) = flag.place;
@@ -118,18 +189,19 @@ class MapViewState extends State<MapView> {
       if (distance <= touchRadius) near.add((distance, flag));
     }
     near.sort((a, b) => a.$1.compareTo(b.$1));
-    widget.onTap([for (final (_, flag) in near) flag]);
+    onTap([for (final (_, flag) in near) flag]);
   }
 
   @override
   Widget build(BuildContext context) {
-    final map = widget.saved.map;
     return LayoutBuilder(
       builder: (context, constraints) {
-        _size = constraints.biggest;
-        final view = _view ??= TransformationController(
-          _lookAt(Offset(map.width / 2, map.height / 2), _minZoom),
-        );
+        // No room at all, for example on a small phone held sideways.
+        if (constraints.biggest.isEmpty) return const SizedBox.shrink();
+        _resize(constraints.biggest);
+        final view = _view!;
+        final oldPlace = widget.oldPlace;
+        final cross = widget.cross;
         return Stack(
           children: [
             GestureDetector(
@@ -141,10 +213,22 @@ class MapViewState extends State<MapView> {
                 maxScale: _maxZoom,
                 // Enough room to put even a corner of the map in the middle.
                 boundaryMargin: EdgeInsets.all(_size.longestSide / _minZoom),
+                onInteractionStart: (_) => widget.onMovedByHand?.call(),
                 child: _Picture(widget.saved),
               ),
             ),
             // Fingers go through these layers, to the map below them.
+            if (oldPlace != null)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: OldPlacePainter(
+                      view,
+                      _onPicture(oldPlace.lat, oldPlace.lon),
+                    ),
+                  ),
+                ),
+              ),
             Positioned.fill(
               child: IgnorePointer(
                 child: CustomPaint(
@@ -166,11 +250,33 @@ class MapViewState extends State<MapView> {
                 ),
               ),
             ),
+            if (cross != null)
+              Positioned.fill(child: IgnorePointer(child: MapCross(cross))),
           ],
         );
       },
     );
   }
+}
+
+/// Like [TransformationController], but it can also change without telling
+/// anyone. We need that while the screen is being built.
+class _View extends TransformationController {
+  _View(this._value) : super(_value);
+
+  Matrix4 _value;
+
+  @override
+  Matrix4 get value => _value;
+
+  @override
+  set value(Matrix4 value) {
+    if (value == _value) return;
+    _value = value;
+    notifyListeners();
+  }
+
+  void changeQuietly(Matrix4 value) => _value = value;
 }
 
 class _Picture extends StatelessWidget {
@@ -331,4 +437,108 @@ class MePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(MePainter old) => true;
+}
+
+/// The cross in the middle of the map, and the name of the flag beside it.
+class MapCross extends StatelessWidget {
+  const MapCross(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    alignment: Alignment.center,
+    children: [
+      const CustomPaint(size: Size.square(80), painter: _CrossPainter()),
+      if (text.isNotEmpty)
+        // The text is above the cross and to the right, not on top of it.
+        FractionalTranslation(
+          translation: const Offset(0.5, -0.5),
+          child: Padding(
+            padding: const EdgeInsets.only(left: 32, bottom: 32),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                text,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black,
+                ),
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
+class _CrossPainter extends CustomPainter {
+  const _CrossPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final middle = size.center(Offset.zero);
+    // White under black, so it can be seen on every colour of the map.
+    for (final (color, extra) in [(Colors.white, 4.0), (Colors.black, 0.0)]) {
+      final line = Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5 + extra;
+      canvas.drawCircle(middle, FlagMark.size / 2, line);
+      for (final side in const [
+        Offset(1, 0),
+        Offset(-1, 0),
+        Offset(0, 1),
+        Offset(0, -1),
+      ]) {
+        canvas.drawLine(
+          middle + side * (FlagMark.size / 2),
+          middle + side * (size.width / 2),
+          line,
+        );
+      }
+      canvas.drawCircle(middle, 2 + extra / 2, Paint()..color = color);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CrossPainter old) => false;
+}
+
+/// Draws a pale circle where the flag was planned.
+class OldPlacePainter extends CustomPainter {
+  OldPlacePainter(this.view, this.onPicture) : super(repaint: view);
+
+  final TransformationController view;
+  final Offset onPicture;
+
+  Offset get onScreen => MatrixUtils.transformPoint(view.value, onPicture);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const purple = Color(0xFFA000A0);
+    canvas
+      ..clipRect(Offset.zero & size)
+      ..drawCircle(
+        onScreen,
+        FlagMark.size / 2,
+        Paint()..color = purple.withValues(alpha: 0.2),
+      )
+      ..drawCircle(
+        onScreen,
+        FlagMark.size / 2,
+        Paint()
+          ..color = purple.withValues(alpha: 0.5)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+  }
+
+  @override
+  bool shouldRepaint(OldPlacePainter old) => true;
 }

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'spot.dart';
 
@@ -145,6 +146,39 @@ SpotsFile readSpots(List<int> bytes) {
   }
   return (spots: spots, newIds: newIds);
 }
+
+/// Writes a list that the laptop and Excel can read. Every column that came
+/// with the list is in it, also those that Lampion doesn't know.
+Uint8List writeSpots(List<Spot> spots) {
+  final columns = {...spotColumns, for (final s in spots) ...s.extra.keys};
+  final text = StringBuffer('\uFEFF')..writeln(columns.map(_cell).join(','));
+  for (final spot in spots) {
+    final values = {
+      ...spot.extra,
+      'id': spot.id,
+      'name': spot.name,
+      'code': spot.code,
+      'kind': spot.kind.name,
+      'person': spot.person,
+      'status': spot.status.name,
+      'lat': spot.lat,
+      'lon': spot.lon,
+      'note': spot.note,
+      'hung_lat': spot.hungLat,
+      'hung_lon': spot.hungLon,
+      'accuracy': spot.accuracy,
+      'hung_at': spot.hungAt,
+      'moved_lat': spot.movedLat,
+      'moved_lon': spot.movedLon,
+    };
+    text.writeln(columns.map((c) => _cell('${values[c] ?? ''}')).join(','));
+  }
+  return utf8.encode('$text');
+}
+
+String _cell(String value) => value.contains(RegExp('[,;"\\r\\n]'))
+    ? '"${value.replaceAll('"', '""')}"'
+    : value;
 
 /// Turns bytes into text. Dart removes the BOM for us.
 String _decode(List<int> bytes) {

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'buttons.dart';
 import 'camera.dart';
 import 'dialogs.dart';
 import 'event_map.dart';
@@ -24,6 +25,8 @@ const improveTime = Duration(seconds: 15);
 const firstFixTime = Duration(minutes: 1);
 
 /// One flag: type its code and tap "Hung", or correct it later.
+///
+/// Closes with true if the user wants to move the flag on the map.
 class FlagScreen extends StatefulWidget {
   const FlagScreen({
     super.key,
@@ -31,12 +34,16 @@ class FlagScreen extends StatefulWidget {
     required this.store,
     required this.gps,
     required this.camera,
+    required this.canMove,
   });
 
   final Spot flag;
   final SpotStore store;
   final Gps gps;
   final Camera camera;
+
+  /// False if there is no map to move the flag on.
+  final bool canMove;
 
   @override
   State<FlagScreen> createState() => _FlagScreenState();
@@ -86,6 +93,7 @@ class _FlagScreenState extends State<FlagScreen> {
       onResume: () => _me.start(ask: _me.problem == GpsProblem.off),
     );
     _loadPhoto();
+    _loadDraft();
   }
 
   @override
@@ -207,6 +215,7 @@ class _FlagScreenState extends State<FlagScreen> {
       () => widget.store.update(
         _flag.id,
         (s) => s.hang(code: code, at: at, fix: fix),
+        removeDraft: _flag.id,
       ),
     );
     if (saved && mounted && _needsBetterPosition) _improveFor(improveTime);
@@ -221,17 +230,58 @@ class _FlagScreenState extends State<FlagScreen> {
     return askUser(
       context,
       title: Texts.repeatedCode,
-      text: Texts.repeatedCodeText(other.name, code),
+      text: Texts.alreadyOn(code, other.isNew ? Texts.anotherNew : other.name),
       yes: Texts.useAnyway,
       no: Texts.change,
     );
   }
 
+  /// The code that was typed before the app closed, if it was never saved.
+  Future<void> _loadDraft() async {
+    if (_flag.status != Status.planned) return;
+    try {
+      final draft = await widget.store.loadDraft(_flag.id);
+      final code = draft?['code'];
+      if (code is String && mounted && _code.text.isEmpty) _code.text = code;
+    } catch (e) {
+      debugPrint('Could not read the draft: $e');
+    }
+  }
+
+  /// Keeps the code while the user is typing it, in case the app closes.
+  Future<void> _saveDraft(String code) async {
+    if (_correcting || _savingCode) return;
+    try {
+      await widget.store.saveDraft(
+        _flag.id,
+        code.isEmpty ? null : {'code': code},
+      );
+    } catch (e) {
+      // "Hung" will tell the user if the database really doesn't work.
+      debugPrint('Could not keep the draft: $e');
+    }
+  }
+
+  Future<void> _backToPlan() async {
+    final sure = await askUser(
+      context,
+      title: Texts.backToPlanTitle,
+      text: Texts.backToPlanText(_flag.label, _metresFromPlan),
+      yes: Texts.yesBack,
+      no: Texts.keep,
+    );
+    if (!sure || !mounted) return;
+    await _save(() => widget.store.update(_flag.id, (s) => s.movedTo(null)));
+  }
+
+  double get _metresFromPlan =>
+      metresBetween(_flag.lat, _flag.lon, _flag.place.lat, _flag.place.lon);
+
   Future<void> _notHung() async {
     final sure = await askUser(
       context,
       title: Texts.notHungTitle,
-      text: Texts.notHungText(_flag.name),
+      text: Texts.notHungText(_flag.label),
       yes: Texts.yesNotHung,
       no: Texts.keep,
     );
@@ -289,9 +339,18 @@ class _FlagScreenState extends State<FlagScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(
-            _flag.name,
+            _flag.label,
             style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
           ),
+          actions: [
+            // Up here it can be seen when the keyboard is open too.
+            if (widget.canMove)
+              TextButton.icon(
+                onPressed: () => Navigator.pop(context, true),
+                icon: const Icon(Icons.open_with, size: 28),
+                label: const Text(Texts.move, style: TextStyle(fontSize: 22)),
+              ),
+          ],
         ),
         body: SafeArea(
           child: ListView(
@@ -310,6 +369,14 @@ class _FlagScreenState extends State<FlagScreen> {
                 ),
               ),
               ...typing ? _typingParts() : _hungParts(),
+              if (_flag.movedLat != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: SmallButton(
+                    text: Texts.backToPlan,
+                    onPressed: _backToPlan,
+                  ),
+                ),
             ],
           ),
         ),
@@ -328,6 +395,7 @@ class _FlagScreenState extends State<FlagScreen> {
         Status.collected => Texts.collected,
       },
       if (fix != null) Texts.away(metresBetween(fix.lat, fix.lon, lat, lon)),
+      if (_flag.movedLat != null) Texts.fromPlan(_metresFromPlan),
     ].join(', ');
   }
 
@@ -344,16 +412,17 @@ class _FlagScreenState extends State<FlagScreen> {
         labelText: Texts.code,
         border: OutlineInputBorder(),
       ),
+      onChanged: _saveDraft,
       onSubmitted: (_) => _saveCode(),
     ),
     const SizedBox(height: 16),
-    _BigButton(
+    BigButton(
       text: _correcting ? Texts.saveCode : Texts.hang,
       onPressed: _savingCode ? null : _saveCode,
     ),
     const SizedBox(height: 16),
     if (_correcting)
-      _SmallButton(
+      _smallButton(
         text: Texts.cancel,
         onPressed: () => setState(() => _correcting = false),
       )
@@ -383,8 +452,7 @@ class _FlagScreenState extends State<FlagScreen> {
       Text(
         [
           Texts.saved,
-          if (time != null)
-            Texts.hungAt('${_two(time.hour)}:${_two(time.minute)}'),
+          if (time != null) Texts.hungAt(clockTime(time)),
           if (_flag.hungLat != null && accuracy != null)
             Texts.position(accuracy.round()),
         ].join(', '),
@@ -410,19 +478,16 @@ class _FlagScreenState extends State<FlagScreen> {
         if (!_improving && _me.problem == null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: _SmallButton(
+            child: _smallButton(
               text: Texts.measureAgain,
               onPressed: _measureAgain,
             ),
           ),
       ],
       const SizedBox(height: 24),
-      _BigButton(
-        text: Texts.back,
-        onPressed: () => Navigator.maybePop(context),
-      ),
+      BigButton(text: Texts.back, onPressed: () => Navigator.maybePop(context)),
       const SizedBox(height: 16),
-      _SmallButton(
+      _smallButton(
         text: photo == null ? Texts.takePhoto : Texts.takeNewPhoto,
         onPressed: _takePhoto,
       ),
@@ -431,16 +496,24 @@ class _FlagScreenState extends State<FlagScreen> {
           padding: const EdgeInsets.symmetric(vertical: 16),
           child: Image.memory(photo, height: 240),
         ),
-      _SmallButton(
+      _smallButton(
         text: Texts.correctCode,
         onPressed: () => setState(() {
           _code.text = _flag.code;
           _correcting = true;
         }),
       ),
-      _SmallButton(text: Texts.notHung, onPressed: _notHung),
+      _smallButton(text: Texts.notHung, onPressed: _notHung),
     ];
   }
+
+  Widget _smallButton({
+    required String text,
+    required VoidCallback onPressed,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: SmallButton(text: text, onPressed: onPressed),
+  );
 
   /// What GPS is doing now, and a button if the user must do something.
   List<Widget> _gpsParts() {
@@ -459,50 +532,11 @@ class _FlagScreenState extends State<FlagScreen> {
       if (problem != null)
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: _SmallButton(
+          child: _smallButton(
             text: Texts.openSettings,
             onPressed: () => widget.gps.openSettings(problem),
           ),
         ),
     ];
   }
-}
-
-String _two(int number) => number.toString().padLeft(2, '0');
-
-class _BigButton extends StatelessWidget {
-  const _BigButton({required this.text, required this.onPressed});
-
-  final String text;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) => FilledButton(
-    onPressed: onPressed,
-    style: FilledButton.styleFrom(
-      minimumSize: const Size.fromHeight(88),
-      textStyle: const TextStyle(fontSize: 28),
-    ),
-    child: Text(text),
-  );
-}
-
-class _SmallButton extends StatelessWidget {
-  const _SmallButton({required this.text, required this.onPressed});
-
-  final String text;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: OutlinedButton(
-      onPressed: onPressed,
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size.fromHeight(60),
-        textStyle: const TextStyle(fontSize: 20),
-      ),
-      child: Text(text),
-    ),
-  );
 }
