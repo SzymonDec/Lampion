@@ -33,7 +33,7 @@ class Spot {
   /// Permanent and hidden. Never changes.
   final String id;
 
-  /// A temporary label, such as S12. This is not the control number.
+  /// A temporary label, such as 12. This is not the control number.
   final String name;
 
   /// The letters on the flag. Empty until the flag is hung.
@@ -68,8 +68,13 @@ class Spot {
   /// True if this flag was added on a phone, and not planned on the laptop.
   bool get isNew => _newName.hasMatch(name);
 
-  /// What the user calls this flag: the code on it, or its name until it hangs.
-  String get label => code.isEmpty ? name : code;
+  /// What the user calls this flag: the code on it, or its number until it
+  /// hangs, such as (12). Older lists have S12 instead of 12.
+  String get label {
+    if (code.isNotEmpty) return code;
+    final number = _number.firstMatch(name)?.group(1);
+    return number == null ? name : '($number)';
+  }
 
   /// Columns that Lampion doesn't know, kept so that nothing is lost.
   final Map<String, String> extra;
@@ -143,6 +148,7 @@ class Spot {
 }
 
 /// New-1, New-2 and so on.
+final _number = RegExp(r'^S?(\d+(-\d+)*)$', caseSensitive: false);
 final _newName = RegExp(r'^New-(\d+)$', caseSensitive: false);
 
 /// The name for the next new flag: one more than the highest number so far.

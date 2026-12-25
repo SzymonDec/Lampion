@@ -101,7 +101,7 @@ void main() {
       expect(store.map, isNotNull);
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.text('Hung: 0 of 5'), findsOneWidget);
-      for (final name in ['S1', 'S2', 'S3', 'S4', 'S5']) {
+      for (final name in ['(1)', '(2)', '(3)', '(4)', '(5)']) {
         expect(find.text(name), findsOneWidget);
       }
       // Start and finish are shown, but nobody hangs them.
@@ -247,7 +247,7 @@ void main() {
       ];
       await menu(tester, 'Open map and list');
       expect(find.textContaining('New: 1.'), findsOneWidget);
-      expect(find.textContaining('START, S2, S3'), findsOneWidget);
+      expect(find.textContaining('START, (2), (3)'), findsOneWidget);
       await tap(tester, 'OK');
       expect(find.text('Hung: 1 of 2'), findsOneWidget);
       expect(find.byType(FlagMark), findsNWidgets(2));
@@ -335,7 +335,7 @@ void main() {
       await showScreen(tester);
       expect(find.textContaining('Your flags are safe'), findsOneWidget);
       await tap(tester, 'List');
-      await tap(tester, 'S9');
+      await tap(tester, '(9)');
       expect(find.text('Code on the flag'), findsOneWidget);
     });
   });
@@ -468,7 +468,7 @@ void main() {
       await showExample(tester);
       await tap(tester, 'List');
       expect(find.text('top of the knoll'), findsOneWidget);
-      await tap(tester, 'S3');
+      await tap(tester, '(3)');
       expect((placeOf(tester, 'S3') - middle(tester)).distance, lessThan(1));
       expect(tester.widget<FlagMark>(mark(idOf('S3'))).chosen, isTrue);
     });
@@ -483,7 +483,7 @@ void main() {
       expect(find.text('Hung: 0 of 5'), findsOneWidget);
       expect(
         tester.getTopLeft(find.text('START')).dy,
-        greaterThan(tester.getTopLeft(find.text('S5')).dy),
+        greaterThan(tester.getTopLeft(find.text('(5)')).dy),
       );
       await tap(tester, 'FINISH');
       expect(

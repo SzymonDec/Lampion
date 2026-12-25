@@ -112,7 +112,15 @@ void main() {
     expect((flag.isNew, flag.label), (true, 'New-1'));
     expect(flag.withCode('AB').label, 'AB');
     expect((planned.isNew, planned.withCode('AB').label), (false, 'AB'));
-    expect(planned.label, 'S1');
+    expect(planned.label, '(1)');
+    String label(String name) =>
+        Spot(id: 's1', name: name, lat: 52.1, lon: 19.6).label;
+    expect(['4', 'S4', '4-2', 'START'].map(label), [
+      '(4)',
+      '(4)',
+      '(4-2)',
+      'START',
+    ]);
   });
 
   test('finds a repeated code, but not on the flag itself', () {
