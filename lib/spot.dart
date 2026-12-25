@@ -147,8 +147,10 @@ class Spot {
   );
 }
 
-/// New-1, New-2 and so on.
+/// The number of a planned flag: 4, or S4 in an older list.
 final _number = RegExp(r'^S?(\d+(-\d+)*)$', caseSensitive: false);
+
+/// New-1, New-2 and so on.
 final _newName = RegExp(r'^New-(\d+)$', caseSensitive: false);
 
 /// The name for the next new flag: one more than the highest number so far.

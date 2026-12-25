@@ -38,7 +38,7 @@ class EventMap {
   final double lat0;
   final double lon0;
 
-  /// Four numbers for each direction. CLAUDE.md has the formula.
+  /// Four numbers for each direction. [toPixel] has the formula.
   final List<double> x;
   final List<double> y;
 

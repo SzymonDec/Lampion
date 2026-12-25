@@ -25,6 +25,39 @@ collected, and it works without internet.
 
 One flag can be a correct control (PK) for one category, but an associated control (PS or PM) for another. You get a planner view for each category on the computer.
 
+## What is in this repository
+
+The phone app, for Android. It is written in Flutter. The computer app will be
+added later.
+
+| Folder | What is in it |
+|---|---|
+| `lib/` | the app |
+| `test/` | the tests |
+| `examples/` | a made-up event to try the app with |
+| `private/` | your own lists and maps. Git ignores this folder |
+
+## Build and test
+
+You need [Flutter](https://docs.flutter.dev/get-started/install) 3.50 or newer
+and an Android phone or emulator.
+
+```
+flutter pub get
+flutter analyze
+flutter test
+flutter run
+```
+
+To try it, copy `examples/spots.csv` and `examples/phone-map.json` to the phone
+and open both in the app.
+
+`flutter build apk` makes a file you can install:
+`build/app/outputs/flutter-apk/app-release.apk`. For now it is signed with a
+test key from your own computer. To replace it with a build from another
+computer you must uninstall the app first, and **that deletes the list on the
+phone**. Send the list from the phone before you do it.
+
 ## Words used here
 
 | Word | Meaning |
