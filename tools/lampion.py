@@ -811,6 +811,7 @@ def combine(a):
                     dict(list=p, code=v[0], status=v[1], time=v[5], by=v[6]) for p, v in choices]))
                 continue
             pick_ = int(answers[key])
+            a.decided.append(dict(part=f"spot/{key}/+hung", answers=[dict(by=p, at=v[5], value=list(v)) for p, v in choices]))
         elif len(choices) > 1:
             print(f"\n{shown(spot)} is different on {len(choices)} lists:")
             for i, (phone, v) in enumerate(choices, 1):
@@ -850,6 +851,8 @@ def combine(a):
                     dict(text=t, lat=new[0], lon=new[1]) for t, (_, new) in zip(texts, options)]))
                 continue
             pick_ = int(answers[key])
+            a.decided.append(dict(part=f"spot/{s['id']}/+place", answers=[
+                dict(by=p, at="", value=[s["lat"], s["lon"]] if p == "your list" else [f"{v:.7f}" for v in new]) for p, new in options]))
         elif len(options) > 1:
             print(f"\n{shown(s)} was moved to different places:")
             for i, t in enumerate(texts, 1):
@@ -866,6 +869,8 @@ def combine(a):
             moves.append(f"{shown(s)}: moved {metres(s['_lat'], s['_lon'], *new):.0f} m on the map by {phone}")
             s["_lat"], s["_lon"] = new
             s["lat"], s["lon"] = (f"{v:.7f}" for v in new)
+            if getattr(a, "moved", None) is not None:  # for the desktop window
+                a.moved[s["id"]] = phone, ""
     if getattr(a, "conflicts", None):
         return
     save_spots(a.spots, columns, spots)

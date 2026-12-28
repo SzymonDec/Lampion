@@ -48,6 +48,7 @@ h2 { font-size:15px; margin:18px 0 6px; } h2:first-child { margin-top:0; }
 .list { border:1px solid var(--line); border-radius:6px; margin-top:6px; } .list a { color:inherit; text-decoration:none; } .list a:hover { text-decoration:underline; } .card > p:first-child { margin-top:0; } .list .row { margin:0; padding:4px 6px; border-bottom:1px solid var(--line); } .list .row:last-child { border:0; }
 .list .row.sel { background:#fff3d9; } .grab { cursor:grab; user-select:none; color:#9aa59d; } .list .x { visibility:hidden; border-color:transparent; } .row:hover > .x, .row:focus-within > .x { visibility:visible; }
 .num { width:26px; font-weight:600; } .PK { color:var(--pk); } .PS { color:var(--ps); } .PM { color:var(--pm); }
+#imported .list { max-height:45vh; overflow:auto; } .item { padding:6px 8px; border-bottom:1px solid var(--line); } .item:last-child { border:0; } #imported .item .row { border:0; padding:2px 0; }
 .warn { background:#fff3d9; border-left:3px solid #e08a00; padding:6px 8px; margin:6px 0; } .bad { color:var(--pm); }
 label.field { display:block; margin:6px 0; } label.field span { display:block; color:var(--soft); font-size:12px; }
 .two { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
@@ -96,7 +97,7 @@ pre { white-space:pre-wrap; font:inherit; margin:8px 0; max-height:50vh; overflo
     </div>
     <div id="spot" class="card" hidden></div>
     <div id="side">
-      <div id="questions" class="card" hidden></div><div id="sharing" class="card" hidden></div><div id="people" class="card" hidden></div><div id="course" class="card" hidden></div>
+      <div id="questions" class="card" hidden></div><div id="imported" class="card" hidden></div><div id="sharing" class="card" hidden></div><div id="people" class="card" hidden></div><div id="course" class="card" hidden></div>
     </div>
     <div id="decide" hidden></div></div>
   <datalist id="names"></datalist>
@@ -266,6 +267,11 @@ function draw() {
     }
   }
   const days = staged(), here = new Set((c ? [c] : inStage()).flatMap(x => x.entries.map(e => e.id)));
+  for (const i of importedItems()) if (i.old && !isNow(i, i.old)) {  // from the old place to where the flag is now
+    const [x1, y1] = screen({ lat: i.old[0], lon: i.old[1] }), [x2, y2] = screen(i.s), d = Math.hypot(x2 - x1, y2 - y1), [ux, uy] = [(x2 - x1) / d, (y2 - y1) / d], r = 13 * z, p = (a, b) => `${x2 - ux * a - uy * b},${y2 - uy * a + ux * b}`;
+    o.append(g("circle", { cx: x1, cy: y1, r: 11 * z, fill: "#fff", "fill-opacity": .5, stroke: "#5d6862", "stroke-width": 2 * z, "stroke-dasharray": `${4 * z} ${3 * z}` }));
+    if (d > 3 * r) o.append(g("line", { x1: x1 + ux * r, y1: y1 + uy * r, x2: x2 - ux * (r + 6 * z), y2: y2 - uy * (r + 6 * z), stroke: "#5d6862", "stroke-width": 2 * z }), g("path", { d: `M${p(r, 0)} L${p(r + 9 * z, 5 * z)} L${p(r + 9 * z, -5 * z)} Z`, fill: "#5d6862" }));
+  }
   if (z < 1) for (const s of S.spots) {  // a small flag is still easy to click, but never takes a click from the one beside it
     const [cx, cy] = screen(s); o.append(g("circle", { class: "flag", "data-id": s.id, cx, cy, r: 12, fill: "transparent" }));
   }
@@ -440,6 +446,36 @@ function sharingPanel() {
   $("sharing").replaceChildren(h("div", { className: syncError || away ? "warn" : "soft", textContent: syncError || (away ? "The shared folder is not here now. Go on working: your changes are sent when it is back." : `Shared in ${x.folder}. Changes arrive as fast as that folder is.`) }),
     h("div", { className: "list" }, ...Object.entries(x.people).map(([n, t]) => h("div", { className: "row" }, h("span", { className: "grow", textContent: n + (n === x.me ? " (you)" : "") }), h("span", { className: "soft", textContent: `last change ${when(t)}` })))));
 }
+// What the last import did. It stays until "Done", so a move can be checked and an answer changed.
+const COLUMNS = { "+place": ["lat", "lon"], "+hung": ["code", "status", "hung_lat", "hung_lon", "accuracy", "hung_at", "hung_by"] };
+const importedItems = () => (S.imported || []).flatMap(i => { const [, id, column] = i.part.match(/^spot\/([^/]+)\/(.+)$/), s = byId(id); return s ? [{ ...i, s, column, columns: COLUMNS[column] || [column] }] : []; });
+const point = v => ({ lat: +v[0], lon: +v[1] });
+function isNow(i, value) {
+  if (i.column === "+place") return metres(point(value), point([i.s.lat, i.s.lon])) < .2;
+  return i.columns.every((c, n) => (i.s[c] || (c === "status" ? "planned" : "")) === (value[n] || (c === "status" ? "planned" : "")));
+}
+function importPanel() {
+  const items = importedItems(), far = (a, b) => { const m = metres(point(a), point(b)); return m < 1 ? "less than 1 m" : `${num(m)} m`; };
+  $("imported").hidden = !items.length; if (!items.length) return $("imported").replaceChildren();
+  const use = (i, value) => () => { change(() => i.columns.forEach((c, n) => i.s[c] = value[n] ?? "")); panel(); }, button = (text, onclick) => h("button", { className: "small", textContent: text, onclick });
+  const top = $("imported").querySelector(".list")?.scrollTop || 0;
+  const list = h("div", { className: "list" }, ...items.map(i => {
+    const open = S.shared?.questions.some(q => q.part === i.part), chosen = i.answers.find(a => isNow(i, a.value)), back = i.old && isNow(i, i.old), again = !open && !chosen && !back && !(i.new && isNow(i, i.new));
+    const say = a => i.column === "+place" ? i.old && metres(point(i.old), point(a.value)) >= .2 ? `${far(i.old, a.value)} from the old place` : "the old place" : i.column === "+hung" ? `${a.value[0] || "no code"}, ${a.value[1] || "planned"}` : a.value[0] || "(empty)";
+    return h("div", { className: "item" }, h("div", { className: "row" }, h("b", { className: "grow", textContent: label(i.s) + ({ "+place": "", "+hung": ", code and status" }[i.column] ?? `, ${i.column}`) }),
+        button("Show", () => { select(i.s.id); lookAt([i.s, ...(i.column === "+place" ? [i.old, i.new, ...i.answers.map(a => a.value)].filter(Boolean).map(point) : [])]); })),
+      i.answers.length ? h("div", {}, h("div", { textContent: "People did different things:" }), ...i.answers.map(a => h("div", { className: "row" }, h("span", { className: "grow", textContent: `${a.by === "your list" ? "Your list" : a.by}${a.at ? ", " + when(a.at) : ""}: ${say(a)}` }),
+          open ? null : a === chosen ? h("b", { className: "soft", textContent: "Chosen" }) : button("Use this", use(i, a.value)))))
+        : h("div", { textContent: `Moved ${far(i.old, i.new)}${i.by ? " by " + i.by : ""}${i.at ? ", " + when(i.at) : ""}` }),
+      again ? h("div", { className: "soft", textContent: "It was changed again later." }) : back && !chosen ? h("div", { className: "soft", textContent: "It is back at the old place." }) : null,
+      open ? h("div", { className: "row" }, h("span", { className: "grow soft", textContent: "Not decided yet" }), button("Decide", () => { asking = true; sharingPanel(); $("side").scrollTop = 0; }))
+        : i.old ? h("div", { className: "row" }, back ? null : button("Put it back", use(i, i.old)), i.answers.length || isNow(i, i.new) ? null : button("Use the new place", use(i, i.new))) : null);
+  }));
+  $("imported").replaceChildren(h("div", { className: "row" }, h("h2", { className: "grow", style: "margin:0", textContent: `Changes from the import (${items.length})` }),
+    button("Done", async () => { try { await call(url("/import-done"), {}); S.imported = []; draw(); panel(); } catch (e) { tell(e.message); } })), list);
+  list.scrollTop = top;
+}
+const seeCard = text => tell(text + (importedItems().length ? "\n\nThe card on the right shows what was moved and decided. You can still change it there." : ""));
 async function connect(sharing) {
   const known = await call("/shared-events"), name = h("input", { value: known.name, maxLength: 30, placeholder: "Kuba" });
   const folder = h("input", { list: "folders", value: sharing ? known.folders[0] || "" : known.events[0]?.folder || "", placeholder: "G:\\My Drive\\Jakuza" });
@@ -458,7 +494,7 @@ function lookAt(places) {  // all of them in the middle, large enough to see the
   view.x = f.x + f.w / 2 - (a + b) / 2 * view.k; view.y = f.y + f.h / 2 - (c + d) / 2 * view.k; draw();
 }
 function spotPanel() {
-  sharingPanel();
+  sharingPanel(); importPanel();
   const s = byId(sel), box = $("spot"); box.replaceChildren(); box.hidden = !s || tool === "course" || tool === "assign"; if (box.hidden) return;
   const input = (key, more = {}) => h("input", { value: s[key] || "", ...more, oninput: e => e.target.dataset.dirty = 1,
     onchange: e => { delete e.target.dataset.dirty; let v = e.target.value.trim(); if (key === "code") v = v.toUpperCase(); if (key === "name") v = plain(v.replace(/^\((.*)\)$/, "$1"));
@@ -602,7 +638,7 @@ $("files").onclick = e => { const c = current(); menu(e, ["Phones", ["File for p
   [`All controls${stage ? " of " + stage : ""} (secret)`, () => send("all")], "Mapper", ["Flags to Mapper", () => send("mapper")], ["Flags from Mapper", () => $("omap").click()],
   "Project", ["Replace the map", () => $("mapFiles").click()], ["Open the export folder", () => send("folder")]]); };
 $("more").onclick = e => { const use = x => () => { tool = x; draw(); panel(); }; menu(e, [["Bend: go around a lake or a fence", use("bend")], ["Who hangs what", use("assign")]]); };
-$("omap").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f || !await idle()) return; try { const r = await call(url("/from-mapper"), f, true); await load(true); tell(r.message); } catch (x) { tell(x.message); } };
+$("omap").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f || !await idle()) return; try { const r = await call(url("/from-mapper"), f, true); await load(true); seeCard(r.message); } catch (x) { tell(x.message); } };
 $("csvs").onchange = async e => {
   const files = await Promise.all([...e.target.files].map(async f => ({ name: f.name, data: await base64(f) }))); e.target.value = ""; if (!files.length || !await idle()) return;
   try {
@@ -614,7 +650,7 @@ $("csvs").onchange = async e => {
         answers[c.id] = answer;
       }
     }
-    await load(true); tell(r.message);
+    await load(true); seeCard(r.message);
   } catch (x) { tell(x.message); }
 };
 $("mapFiles").onchange = async e => {

@@ -144,7 +144,7 @@ def state(path):
     m = {k: v for k, v in get_map(path).items() if k != "jpeg"}
     return dict(project=path.name, map=m, scale=conf["scale"], version=version(path), spots=[clean(s) for s in spots],
                 courses=course_list(conf, spots, courses), info={n: info(n, c, spots, conf) for n, c in courses.items()},
-                map_id=str(map_file(path).stat().st_mtime_ns), shared=about_sharing(path))
+                map_id=str(map_file(path).stat().st_mtime_ns), shared=about_sharing(path), imported=imported(path))
 
 
 def check_free(path):
@@ -448,6 +448,48 @@ def export(path, what, course, stage=None):
     return said.replace(str(out) + os.sep, "")
 
 
+# ---------- what an import changed ----------
+# The window shows it until someone clicks Done, also after a restart: where every moved flag was,
+# and the answers of every question. Only this laptop has it, in last-import.json.
+
+def imported(path):
+    try:
+        return json.loads((path / "last-import.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+
+
+def remember(path, before, moved_by, decided=()):
+    """Compare the flags with how they were. An earlier import that nobody has checked yet stays."""
+    items = {i["part"]: i for i in imported(path)}
+    for s in read_all(path)[2]:
+        old, part = before.get(s["id"]), f"spot/{s['id']}/+place"
+        if old and L.metres(old["_lat"], old["_lon"], s["_lat"], s["_lon"]) >= .2:
+            by, at = moved_by.get(s["id"], ("", ""))
+            first = items.get(part, {}).get("old") or [old["lat"], old["lon"]]
+            items[part] = dict(part=part, by=by, at=at, old=first, new=[s["lat"], s["lon"]], answers=[])
+    for d in decided:
+        key, column = d["part"].split("/", 2)[1:]
+        item = items.setdefault(d["part"], dict(part=d["part"], by="", at="", old=None, new=None))
+        if column == "+place" and not item["old"] and key in before:
+            item["old"] = [before[key]["lat"], before[key]["lon"]]
+        item["answers"] = d["answers"]
+    if items:
+        write_safely(path / "last-import.json", json.dumps(list(items.values()), ensure_ascii=False))
+
+
+def import_done(path):
+    (path / "last-import.json").unlink(missing_ok=True)
+    return {}
+
+
+def from_mapper(path, omap):
+    before = {s["id"]: s for s in read_all(path)[2]}
+    said, _ = run(L.from_mapper, omap=omap, spots=path / "spots.csv")
+    remember(path, before, dict.fromkeys(before, ("Mapper", "")))
+    return dict(message=said)
+
+
 def combine(path, sent):
     with tempfile.TemporaryDirectory() as t:
         files = []
@@ -467,9 +509,11 @@ def combine(path, sent):
         if not old:
             return dict(message=add_phones(path, logs))
         files = old
-        said, args = run(L.combine, spots=path / "spots.csv", phones=files, answers=sent.get("answers", {}), conflicts=[], event=event_id(path))
+        before = {s["id"]: s for s in read_all(path)[2]}
+        said, args = run(L.combine, spots=path / "spots.csv", phones=files, answers=sent.get("answers", {}), conflicts=[], decided=[], moved={}, event=event_id(path))
     if args.conflicts:
         return dict(conflicts=args.conflicts)
+    remember(path, before, args.moved, args.decided)
     return dict(message="\n\n".join([said] + ([add_phones(path, logs)] if logs else [])))
 
 
@@ -525,7 +569,11 @@ def add_phones(path, logs):
         missing = [L.shown(s) for s in rows if s["id"] not in now and s.get("status", "").lower() in ("hung", "collected")]
         if missing and not waiting:
             said.append(f"  Hung on this phone, but not in your list: {', '.join(missing)}. Add them by hand if they are still there.")
-    questions = about_sharing(path)["questions"]
+    event = sync.play(sync.read_logs(path), shared["applied"])
+    questions, sent = event["questions"], {p: (name, c["at"]) for name, _, _, lines, _ in news for c in lines for p in c["set"]}
+    remember(path, before, {p.split("/")[1]: who for p, who in sent.items() if p.endswith("/+place")}, [
+        dict(part=q["part"], answers=[dict(by=c["by"], at=c["at"], value=v if isinstance(v, list) else [v or ""]) for c, v in event["choices"][q["part"]]])
+        for q in questions if q["part"] in sent and q["part"].count("/") > 1])
     if questions:
         said.append(f"\n{len(questions)} to decide: tap the button at the top.")
     spots = list(now.values())
@@ -662,8 +710,9 @@ class Handler(BaseHTTPRequestHandler):
                 if posting and url.path == "/from-mapper":
                     with tempfile.TemporaryDirectory() as t:
                         (Path(t) / "map.omap").write_bytes(body)
-                        said, _ = run(L.from_mapper, omap=Path(t) / "map.omap", spots=path / "spots.csv")
-                    return self.answer(dict(message=said))
+                        return self.answer(from_mapper(path, Path(t) / "map.omap"))
+                if posting and url.path == "/import-done":
+                    return self.answer(import_done(path))
             self.answer(dict(error="Not found."), code=404)
         except PermissionError:
             self.answer(dict(error="A file is open in another program, such as Excel. Close it there and try again."), code=400)

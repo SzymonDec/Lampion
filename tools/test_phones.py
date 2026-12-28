@@ -124,6 +124,72 @@ class Phones(unittest.TestCase):
         desktop.choose(self.path, q["part"], next(a["id"] for a in q["answers"] if a["by"] == "Ola"))
         self.assertEqual((self.spots()[s1]["code"], self.questions), ("CD", []))
 
+    def card(self):
+        return {i["part"]: i for i in desktop.state(self.path)["imported"]}
+
+    def test_the_card_shows_where_a_moved_flag_was(self):
+        s3, part = self.ids["S3"], f"spot/{self.ids['S3']}/+place"
+        old = [self.kuba.spots[s3][c] for c in PLACE]
+        self.kuba.change(s3, lat="52.0991000", lon="19.5983000")
+        self.kuba.hang(self.ids["S1"], "AB")
+        self.take(self.kuba)
+        self.assertEqual(self.card(), {part: dict(part=part, by="Kuba", at="2027-01-15T07:00:00+01:00", old=old, new=["52.0991000", "19.5983000"], answers=[])})
+        self.take(self.kuba)  # nothing new, so the card stays
+        self.kuba.change(s3, lat="52.0992000")
+        self.take(self.kuba)  # it moved again before anyone looked: still from the first place
+        self.assertEqual((self.card()[part]["old"], self.card()[part]["new"][0]), (old, "52.0992000"))
+        desktop.import_done(self.path)
+        self.assertEqual(self.card(), {})
+        self.take(self.kuba)
+        self.assertEqual(self.card(), {})
+
+    def test_the_card_keeps_all_answers_after_a_decision(self):
+        s1, s3 = self.ids["S1"], self.ids["S3"]
+        old = [self.kuba.spots[s3][c] for c in PLACE]
+        self.kuba.change(s3, lat="52.0991", lon="19.5983")
+        self.ola.change(s3, lat="52.0995", lon="19.5985")
+        self.kuba.hang(s1, "AB")
+        self.ola.hang(s1, "CD")
+        self.take(self.kuba, self.ola)
+        self.spots()
+        for q in self.questions:
+            desktop.choose(self.path, q["part"], next(a["id"] for a in q["answers"] if a["by"] == "Ola"))
+        now, card = self.spots(), self.card()
+        self.assertEqual((now[s3]["lat"], now[s1]["code"], self.questions), ("52.0995", "CD", []))
+        self.assertEqual({a["by"]: a["value"] for a in card[f"spot/{s3}/+place"]["answers"]}, {"Kuba": ["52.0991", "19.5983"], "Ola": ["52.0995", "19.5985"]})
+        self.assertEqual(card[f"spot/{s3}/+place"]["old"], old)
+        self.assertEqual({a["by"]: a["value"][0] for a in card[f"spot/{s1}/+hung"]["answers"]}, {"Kuba": "AB", "Ola": "CD"})
+
+    def test_the_card_works_for_lists_from_an_older_app(self):
+        s1, s3 = self.ids["S1"], self.ids["S3"]
+        old = [self.kuba.spots[s3][c] for c in PLACE]
+        def file(who, code, lat):
+            rows = f"{s1},1,{code},flag,hung,52.1012,19.6010,,,2027-01-15T07:00:00+01:00,{who},{who}\n{s3},3,,flag,planned,{old[0]},{old[1]},{lat},19.5983,,{who},{who}\n"
+            text = "id,name,code,kind,status,lat,lon,moved_lat,moved_lon,hung_at,sent_by,sent_from\n" + rows
+            return dict(name=who + ".csv", data=base64.b64encode(text.encode()).decode())
+        files = [file("Jan", "AB", "52.0991"), file("Ewa", "CD", "52.0995")]
+        asked = desktop.combine(self.path, dict(files=files))["conflicts"]
+        self.assertEqual((len(asked), self.card()), (2, {}))
+        desktop.combine(self.path, dict(files=files, answers={c["id"]: 1 for c in asked}))
+        card = self.card()
+        self.assertEqual([a["by"] for a in card[f"spot/{s1}/+hung"]["answers"]], ["Jan", "Ewa"])
+        place = card[f"spot/{s3}/+place"]
+        self.assertEqual((place["old"], place["new"][0], place["by"], len(place["answers"])), (old, "52.0995000", "Ewa", 2))
+
+    def test_the_card_works_for_flags_from_mapper(self):
+        s3, part = self.ids["S3"], f"spot/{self.ids['S3']}/+place"
+        old = [self.kuba.spots[s3][c] for c in PLACE]
+        desktop.export(self.path, "mapper", "")
+        omap = self.path / "export" / "flags.omap"
+        desktop.from_mapper(self.path, omap)
+        self.assertEqual(self.card(), {})  # nothing was moved there
+        self.edit(lambda n, s: n["S3"].update(lat="52.0991000"))
+        desktop.from_mapper(self.path, omap)
+        item = self.card()[part]
+        self.assertEqual((item["by"], item["old"]), ("Mapper", ["52.0991000", old[1]]))
+        for a, b in zip(item["new"], old):
+            self.assertAlmostEqual(float(a), float(b), places=6)  # Mapper counts in 1/1000 mm on the map
+
     def test_not_hung_takes_back_only_my_own_hanging(self):
         s1 = self.ids["S1"]
         self.kuba.hang(s1, "AB")
