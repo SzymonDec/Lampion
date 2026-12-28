@@ -57,6 +57,19 @@ void main() {
     }
   });
 
+  test('measures the same distance as the laptop', () {
+    for (final f in fixture('distances.json') as List) {
+      final [double lat1, double lon1, double lat2, double lon2] = [
+        for (final num v in f['places']) v.toDouble(),
+      ];
+      expect(
+        exactMetres(lat1, lon1, lat2, lon2),
+        closeTo(f['metres'], 0.01),
+        reason: '$f',
+      );
+    }
+  });
+
   test('distances on the phone are almost those of the laptop', () {
     // The phone uses a round earth and the laptop one that is a little flat.
     // That makes a difference of less than 4 m in a kilometre.

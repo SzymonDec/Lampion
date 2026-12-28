@@ -46,7 +46,7 @@ typedef SpotsFile = ({List<Spot> spots, int newIds, String sentBy});
 /// Throws a [SpotsFileException] if anything is wrong, so a list is either
 /// read completely or not at all.
 SpotsFile readSpots(List<int> bytes) {
-  final rows = _splitRows(_decode(bytes));
+  final rows = splitRows(decodeText(bytes));
   if (rows.isEmpty) throw const SpotsFileException(Texts.notALampionFile);
 
   final columns = [for (final c in rows.first.cells) c.toLowerCase()];
@@ -197,7 +197,7 @@ String _cell(String value) => value.contains(RegExp('[,;"\\r\\n]'))
     : value;
 
 /// Turns bytes into text. Dart removes the BOM for us.
-String _decode(List<int> bytes) {
+String decodeText(List<int> bytes) {
   try {
     return utf8.decode(bytes);
   } on FormatException {
@@ -221,13 +221,13 @@ void _checkColumns(List<String> columns) {
 }
 
 /// One row, and the line of the file where it starts.
-typedef _Row = ({int line, List<String> cells});
+typedef CsvRow = ({int line, List<String> cells});
 
 /// Splits CSV text into rows and cells, and leaves out empty rows.
 ///
 /// A cell in "quotes" may contain separators and new lines. Two quotes
 /// together inside it mean one real quote.
-List<_Row> _splitRows(String text) {
+List<CsvRow> splitRows(String text) {
   text = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
 
   // Polish Excel uses semicolons. The first line shows which one we have.
@@ -236,7 +236,7 @@ List<_Row> _splitRows(String text) {
       ? ';'
       : ',';
 
-  final rows = <_Row>[];
+  final rows = <CsvRow>[];
   var cells = <String>[];
   var cell = StringBuffer();
   var inQuotes = false;

@@ -184,3 +184,21 @@ double metresBetween(double lat1, double lon1, double lat2, double lon2) {
       cos(lat1 * toRadians) * cos(lat2 * toRadians) * pow(sin(dLon / 2), 2);
   return 2 * 6371008.8 * asin(min(1, sqrt(a)));
 }
+
+/// [metresBetween] for planning, because the length of a course must be exact
+/// and the same as in the Python version. The earth is a little flat: a degree
+/// has another length to the north than to the east. In Poland this is right
+/// to a millimetre for places up to 5 km from each other.
+double exactMetres(double lat1, double lon1, double lat2, double lon2) {
+  const toRadians = pi / 180;
+  const radius = 6378137.0; // of the equator, in the system that GPS uses
+  const flat = 0.0066943799901413165;
+
+  final middle = (lat1 + lat2) / 2 * toRadians;
+  final w = 1 - flat * pow(sin(middle), 2);
+  final east = radius / sqrt(w);
+  final north = east * (1 - flat) / w;
+  final dNorth = (lat2 - lat1) * toRadians * north;
+  final dEast = (lon2 - lon1) * toRadians * east * cos(middle);
+  return sqrt(dNorth * dNorth + dEast * dEast);
+}
