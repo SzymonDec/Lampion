@@ -11,6 +11,7 @@ import 'package:lampion/phone/map_view.dart';
 import 'package:lampion/core/spot.dart';
 import 'package:lampion/phone/spot_store.dart';
 import 'package:lampion/core/spots_csv.dart';
+import 'package:lampion/core/version.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fakes.dart';
@@ -382,6 +383,18 @@ void main() {
       store.saveFails = false;
       await tap(tester, 'Event without a map');
       expect(find.text('Hung: 0 of 1'), findsOneWidget);
+    });
+
+    testWidgets('shows the version of Lampion below the events', (
+      tester,
+    ) async {
+      await showExample(tester);
+      await openEvents(tester);
+      final line = find.text('Lampion $version');
+      expect(
+        tester.getTopLeft(line).dy,
+        greaterThan(tester.getTopLeft(find.text('example-map')).dy),
+      );
     });
 
     testWidgets('says when the events can\'t be read', (tester) async {

@@ -5,6 +5,7 @@ import 'dialogs.dart';
 import 'list_screen.dart';
 import 'spot_store.dart';
 import '../core/texts.dart';
+import '../core/version.dart';
 
 /// What a file has in it. One file can have both.
 enum FileKind { map, flags }
@@ -111,9 +112,18 @@ class _EventsScreenState extends State<EventsScreen> {
     ),
     body: SafeArea(
       child: ListView.separated(
-        itemCount: _events.length,
+        itemCount: _events.length + 1,
         separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (_, i) {
+          if (i == _events.length) {
+            return Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                Texts.version(version),
+                style: const TextStyle(fontSize: 16),
+              ),
+            );
+          }
           final event = _events[i];
           return ListTile(
             onTap: () => _open(event),

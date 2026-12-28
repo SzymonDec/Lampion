@@ -118,6 +118,7 @@ abstract final class Texts {
 
   // Events
   static const events = 'Your events';
+  static String version(String number) => 'Lampion $number';
   static const newEvent = 'New event';
   static const startNewEvent = 'Start a new event';
   static String loadFor(String event) => 'Load a file for "$event":';
