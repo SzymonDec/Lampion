@@ -1,3 +1,4 @@
+import 'changes.dart';
 import 'event_map.dart';
 import 'spot.dart';
 
@@ -21,15 +22,28 @@ typedef Merged = ({
 ///
 /// The plan decides what is planned. The phone decides what it has hung, and
 /// where it moved a flag.
-Merged mergeLists(List<Spot> mine, List<Spot> plan) {
+///
+/// [waiting] has every part that was changed here and that the plan doesn't
+/// have yet, see [waitingParts]. An older file doesn't tell us. Then it is
+/// null, and we compare the two lists and guess.
+Merged mergeLists(
+  List<Spot> mine,
+  List<Spot> plan, {
+  Map<String, Object?>? waiting,
+}) {
   final byId = {for (final spot in mine) spot.id: spot};
   final merged = <Spot>[];
   final movedByBoth = <Spot>[];
   var added = 0;
   for (final planned in plan) {
     final old = byId.remove(planned.id);
+    // Added here, sent, and then removed here.
+    final key = 'spot/${planned.id}';
+    if (waiting != null && waiting.containsKey(key) && waiting[key] == null) {
+      continue;
+    }
     if (old == null) added++;
-    final spot = old == null ? planned : _merge(old, planned);
+    final spot = old == null ? planned : _merge(old, planned, waiting);
     merged.add(spot);
     if (old?.movedLat != null &&
         spot.movedLat != null &&
@@ -42,7 +56,10 @@ Merged mergeLists(List<Spot> mine, List<Spot> plan) {
   final removed = <Spot>[];
   final names = [for (final spot in merged) spot.name];
   for (final spot in byId.values) {
-    if (spot.status == Status.planned) {
+    final keep =
+        spot.status != Status.planned &&
+        (waiting == null || _isWaiting(waiting, spot, hungPart));
+    if (!keep) {
       removed.add(spot);
     } else {
       merged.add(spot.renamed(_freeName(spot, names)));
@@ -57,15 +74,25 @@ Merged mergeLists(List<Spot> mine, List<Spot> plan) {
   );
 }
 
-Spot _merge(Spot mine, Spot plan) {
-  // An older list may still show a hanging that was taken back on this phone.
-  final hungByMe = mine.status != Status.planned || mine.tookBack(plan);
+bool _isWaiting(Map<String, Object?> waiting, Spot spot, String part) =>
+    waiting.containsKey(partName(spot.id, part));
+
+Spot _merge(Spot mine, Spot plan, Map<String, Object?>? waiting) {
+  final hungByMe = waiting == null
+      // An older list may still show a hanging that was taken back here.
+      ? mine.status != Status.planned || mine.tookBack(plan)
+      : _isWaiting(waiting, mine, hungPart);
   final hung = hungByMe ? mine : plan;
-  final moved = mine.movedLat == null
+  final movedByMe = waiting == null
+      ? mine.movedLat != null
+      : _isWaiting(waiting, mine, placePart);
+  final moved = !movedByMe
       ? plan
-      : _samePlace(mine.place, plan)
-      ? null
-      : mine;
+      : plan.movedTo(_samePlace(mine.place, plan) ? null : mine.place);
+  final note = waiting != null
+      ? (_isWaiting(waiting, mine, 'note') ? mine.note : plan.note)
+      // I may have added something to the note when I hung the flag.
+      : (plan.note.contains(hung.note) ? plan.note : hung.note);
   return Spot(
     id: mine.id,
     name: plan.name,
@@ -73,16 +100,15 @@ Spot _merge(Spot mine, Spot plan) {
     person: plan.person,
     lat: plan.lat,
     lon: plan.lon,
-    // I may have added something to the note when I hung the flag.
-    note: plan.note.contains(hung.note) ? plan.note : hung.note,
+    note: note,
     code: hung.code,
     status: hung.status,
     hungLat: hung.hungLat,
     hungLon: hung.hungLon,
     accuracy: hung.accuracy,
     hungAt: hung.hungAt,
-    movedLat: moved?.movedLat,
-    movedLon: moved?.movedLon,
+    movedLat: moved.movedLat,
+    movedLon: moved.movedLon,
     extra: {
       ...mine.extra,
       ...plan.extra,
