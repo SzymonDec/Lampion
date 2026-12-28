@@ -103,12 +103,16 @@ def read_table(path, needed):
         head = path.read_text(encoding="utf-8-sig").partition("\n")[0]
     except UnicodeDecodeError:
         sys.exit(f"{path.name} is not a list of flags. Nothing was changed.")
+    comma = ";" if head.count(";") > head.count(",") else ","
     with open(path, encoding="utf-8-sig", newline="") as f:
-        reader = csv.DictReader(f, delimiter=";" if head.count(";") > head.count(",") else ",")
-        columns = [(c or "").strip().lower() for c in reader.fieldnames or []]
-        reader.fieldnames = columns
-        rows = [(n, {k: (v or "").strip() for k, v in r.items() if k and not isinstance(v, list)})
-                for n, r in enumerate(reader, 2)]
+        lines = list(f)
+    if list(csv.reader([*lines, "end"], delimiter=comma))[-1] != ["end"]:  # our extra line became part of a note, so the last flags did too
+        sys.exit(f'{path.name}: a quote (") is never closed. Nothing was changed.')
+    reader = csv.DictReader(lines, delimiter=comma)
+    columns = [(c or "").strip().lower() for c in reader.fieldnames or []]
+    reader.fieldnames = columns
+    rows = [(n, {k: (v or "").strip() for k, v in r.items() if k and not isinstance(v, list)})
+            for n, r in enumerate(reader, 2)]
     missing = [c for c in needed if c not in columns]
     if missing:
         sys.exit(f"{path.name} has no column called {', '.join(missing)}.")
