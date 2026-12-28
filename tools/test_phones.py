@@ -109,7 +109,7 @@ class Phones(unittest.TestCase):
         now = self.spots()
         self.assertEqual([now[i]["code"] for i in (s1, s2, "s0000000000a")], ["AB", "CD", "XY"])
         self.assertEqual((now[s3]["lat"], self.questions), ("52.0991", []))
-        for text in ("Kuba, sent 2027-01-15 09:00:", "Hung: AB", "New: XY", "Moved on the map: (3)", "NOT hung yet: (3)"):
+        for text in ("Kuba, sent 2027-01-15 09:00:", "Hung: (1) AB", "New: XY", "Moved on the map: (3)", "NOT hung yet: (3)"):
             self.assertIn(text, said)
         self.assertIn("nothing new", self.take(self.kuba))  # the same file again
 

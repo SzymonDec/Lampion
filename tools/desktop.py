@@ -510,7 +510,10 @@ def add_phones(path, logs):
             if any(s["id"] not in known for s in spots):
                 said.append(f"  {text}: " + ", ".join(L.shown(s) for s in spots if s["id"] not in known))
         said.append(f"{name}" + (f", sent {at[:16].replace('T', ' ')}" if at else "") + (":" if lines else ": nothing new."))
-        line("Hung", those("+hung", lambda v: v[1] in ("hung", "collected")))
+        hung = {p.split("/")[1]: v[0] for p, v in parts.items() if p.endswith("/+hung") and v[1] in ("hung", "collected")}
+        hung = [f"{L.numbered((now.get(i) or before[i])['name'])} {code}" for i, code in hung.items() if i not in known and (i in now or i in before)]
+        if hung:  # with the code that this person typed, somebody else may have another one
+            said.append("  Hung: " + ", ".join(hung))
         line("Not hung after all", those("+hung", lambda v: v[1] not in ("hung", "collected")))
         line("Moved on the map", those("+place"))
         line("Note", those("note"))
