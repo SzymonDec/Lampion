@@ -248,28 +248,36 @@ async function idle() {
 /* ---------- drawing ---------- */
 const HINTS = { flag: "Click the map to add flags.", start: "Click the map to add a start.", finish: "Click the map to add a finish.", bend: "Click where a course must go around something, then add the bend to the course.",
   course: "Click the start, the flags in order, and the finish. Click one again to take it off.", assign: "Choose a person on the right, then click their flags. Click a flag again to take it away." };
+// Flags and lines look the same from "Whole map" inwards. Further out they shrink with the map, so they never cover it.
+function flagSize() {
+  const r = $("stage").getBoundingClientRect(), whole = Math.min(Math.max(100, r.width - 420) / S.map.width, Math.max(100, r.height - 24) / S.map.height);
+  return Math.min(1, Math.max(.4, view.k / whole));
+}
 function draw() {
   $("pic").setAttribute("transform", `translate(${view.x} ${view.y}) scale(${view.k})`);
-  const o = $("over"), c = current(), roles = {}; let n = 0; o.replaceChildren();
+  const o = $("over"), c = current(), roles = {}, z = flagSize(); let n = 0; o.replaceChildren();
   if (c) {
     for (const e of c.entries) roles[e.id] = e.role === "PK" ? ["PK", ++n] : [e.role, ""];
     const line = c.entries.filter(e => e.role !== "PS" && e.role !== "PM").map(e => screen(byId(e.id)));
-    o.append(g("polyline", { points: line.map(p => p.join()).join(" "), fill: "none", stroke: "#b3009e", "stroke-width": 2, opacity: .65 }));
+    o.append(g("polyline", { points: line.map(p => p.join()).join(" "), fill: "none", stroke: "#b3009e", "stroke-width": 2 * z, opacity: .65 }));
     for (const e of c.entries) if (e.near && (e.role === "PS" || e.role === "PM")) {
       const [a, b] = [screen(byId(e.id)), screen(byId(e.near))];
-      o.append(g("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: e.role === "PS" ? "#0062d6" : "#d01818", "stroke-width": 1.5, "stroke-dasharray": "4 3" }));
+      o.append(g("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: e.role === "PS" ? "#0062d6" : "#d01818", "stroke-width": 1.5 * z, "stroke-dasharray": `${4 * z} ${3 * z}` }));
     }
   }
   const days = staged(), here = new Set((c ? [c] : inStage()).flatMap(x => x.entries.map(e => e.id)));
+  if (z < 1) for (const s of S.spots) {  // a small flag is still easy to click, but never takes a click from the one beside it
+    const [cx, cy] = screen(s); o.append(g("circle", { class: "flag", "data-id": s.id, cx, cy, r: 12, fill: "transparent" }));
+  }
   for (const s of S.spots) {
     const [x, y] = screen(s), [role, no] = roles[s.id] || [], grey = !here.has(s.id) && (days || c && s.kind !== "start" && s.kind !== "finish");
     const mine = tool === "assign" && who && (s.person || "").toLowerCase() === who.toLowerCase();
     const color = tool === "assign" && s.kind === "flag" ? mine ? "#1f6b45" : s.person || s.hung_by ? "#5d6862" : "#d01818" : role === "PS" ? "#0062d6" : role === "PM" ? "#d01818" : grey ? "#5d6862" : "#b3009e";
     if (s.id === sel && measured(s)) {  // where GPS was when it was hung
       const [hx, hy] = screen({ lat: s.hung_lat, lon: s.hung_lon });
-      o.append(g("line", { x1: x, y1: y, x2: hx, y2: hy, stroke: "#1f6b45", "stroke-width": 1.5 }), g("circle", { cx: hx, cy: hy, r: 4, fill: "#1f6b45" }));
+      o.append(g("line", { x1: x, y1: y, x2: hx, y2: hy, stroke: "#1f6b45", "stroke-width": 1.5 * z }), g("circle", { cx: hx, cy: hy, r: 4 * z, fill: "#1f6b45" }));
     }
-    const f = g("g", { class: "flag", transform: `translate(${x} ${y})`, "data-id": s.id }), at = { fill: "#fff", "fill-opacity": .35, stroke: color, "stroke-width": 2.5 };
+    const f = g("g", { class: "flag", transform: `translate(${x} ${y}) scale(${z})`, "data-id": s.id }), at = { fill: "#fff", "fill-opacity": .35, stroke: color, "stroke-width": 2.5 };
     if (s.id === sel) f.append(g("circle", { r: 18, fill: "#ffc94088", stroke: "#e08a00" }));
     if (s.kind === "start") f.append(g("path", { d: "M0,-13 L11.5,7 L-11.5,7 Z", ...at }));
     else if (s.kind === "finish") f.append(g("circle", { r: 12, ...at }), g("circle", { r: 7.5, ...at }));
@@ -284,7 +292,7 @@ function draw() {
   }
   for (const q of S.shared?.questions || []) for (const a of q.answers) if (a.lat) {
     const [x, y] = screen(a);
-    o.append(g("circle", { cx: x, cy: y, r: 11, fill: "#ffc94055", stroke: "#e08a00", "stroke-width": 2, "stroke-dasharray": "4 3" }), g("text", { x: x + 14, y: y + 18, "font-size": 12, fill: "#8a5500" }, a.by));
+    o.append(g("circle", { cx: x, cy: y, r: 11 * z, fill: "#ffc94055", stroke: "#e08a00", "stroke-width": 2 * z, "stroke-dasharray": `${4 * z} ${3 * z}` }), g("text", { x: x + 14 * z, y: y + 18 * z, "font-size": 12 * z, fill: "#8a5500" }, a.by));
   }
   deciding?.choices.forEach((a, i) => {
     if (!a.lat) return; const [x, y] = screen(a);
