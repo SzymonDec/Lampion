@@ -182,4 +182,54 @@ void main() {
   test('cleans the name of a file and finds the person in it', () {
     expect(cleanFileName(' jakuza: E1/kuba.CSV '), 'jakuza-E1-kuba');
   });
+
+  test('says exactly what is wrong in the list', () {
+    const start = 'id,name,lat,lon,kind,status,moved_lat,moved_lon,\n';
+    for (final (file, problem) in [
+      (
+        '${start}a,1,52.1,19.6,,,,,x',
+        "Line 2: 'x' is in a column that has no name.",
+      ),
+      ('${start}a,1,b,19.6', "Line 2: lat is 'b', which is not a number."),
+      ('${start}a,,52.1,19.6', 'Line 2: the spot has no name.'),
+      (
+        '${start}a,1,52.1,19.6\nb,1,52.1,19.6',
+        'Line 3: the name 1 is used twice.',
+      ),
+      ('${start}a,1,52.1', 'Line 2: lat or lon is missing.'),
+      (
+        '${start}a,1,19.6,52.1',
+        'Line 2: this position is outside Poland. Are lat and lon swapped?',
+      ),
+      (
+        '${start}a,1,52.1,19.6,,,52.1',
+        'Line 2: only one of moved_lat and moved_lon is filled in.',
+      ),
+      (
+        '${start}a,1,52.1,19.6,tower',
+        "Line 2: unknown kind 'tower'. Use flag, start, finish or bend.",
+      ),
+      (
+        '${start}a,1,52.1,19.6,,lost',
+        "Line 2: unknown status 'lost'. Use planned, hung or collected.",
+      ),
+      (
+        '${start}a,1,52.1,19.6\na,2,52.1,19.6',
+        'Line 3: the id a is used twice.',
+      ),
+      ('name,lat,lon,lat', 'There are two columns called lat.'),
+      ('name,lat,lon\n"1,52.1,19.6', 'Line 2: a quote (") is never closed.'),
+    ]) {
+      expect(
+        () => readSpots(utf8.encode(file)),
+        throwsA(
+          isA<SpotsFileException>().having(
+            (e) => e.message.split('\n').last,
+            'message',
+            problem,
+          ),
+        ),
+      );
+    }
+  });
 }

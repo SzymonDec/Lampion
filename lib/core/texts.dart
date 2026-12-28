@@ -1,8 +1,7 @@
 import 'spot.dart';
 
 /// The texts that the user sees, in one place, so that the app can be
-/// translated later. Only the details about a mistake in a list are still in
-/// spots_csv.dart.
+/// translated later.
 abstract final class Texts {
   // Opening files
   static const loadMap = 'Load map';
@@ -35,6 +34,25 @@ abstract final class Texts {
   static const noFlagsInFile = 'There are no flags in this file.';
   static String mistakeInList(String mistake) =>
       'The list has a mistake. Show this to the person who sent it:\n\n$mistake';
+  static String inLine(int line, String mistake) => 'Line $line: $mistake';
+  static String columnWithoutName(String cell) =>
+      "'$cell' is in a column that has no name.";
+  static String notANumber(String column, String cell) =>
+      "$column is '$cell', which is not a number.";
+  static const spotWithoutName = 'the spot has no name.';
+  static String nameTwice(String name) => 'the name $name is used twice.';
+  static String idTwice(String id) => 'the id $id is used twice.';
+  static const noLatOrLon = 'lat or lon is missing.';
+  static const outsidePoland =
+      'this position is outside Poland. Are lat and lon swapped?';
+  static const halfMoved = 'only one of moved_lat and moved_lon is filled in.';
+  static String unknownKind(String kind) =>
+      "unknown kind '$kind'. Use flag, start, finish or bend.";
+  static String unknownStatus(String status) =>
+      "unknown status '$status'. Use planned, hung or collected.";
+  static String columnTwice(String column) =>
+      'There are two columns called $column.';
+  static const quoteNotClosed = 'a quote (") is never closed.';
   static String tryAgain(Object error) =>
       'Try again. If it happens again, restart the phone. If that does not '
       'help, show this to the organiser:\n\n$error';
