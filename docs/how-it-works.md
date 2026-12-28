@@ -120,9 +120,14 @@ the whole event, so a course of another stage can use it too. On the laptop you 
 a stage, then one of its courses. The file still says `E1-TZ`. All stages use one map. The
 phone doesn't know about stages: it shows every flag.
 
-**The laptop screen:** the map fills the window. Stages and courses are at the top, tools on
-the left. The card of a course or a flag shows only when one is chosen. Rename, delete and move
-are under the three dots, everything about files is under Files. Drag a flag in the list of a
+**The laptop screen** works like OpenOrienteering Mapper, so people who draw maps feel at home: the
+same menus (File, Edit, View, Tools, Help), a toolbar, a status bar with tips, and the same mouse
+and keys, such as E for Select, S for Flag and P for Course. Help, Mouse and keys lists them. Two
+things differ on purpose: dragging an empty place with the left button moves the map, and there are
+no tools that change the map. The icons are our own, because Mapper has another licence.
+
+The map fills the window. Stages and courses are at the top. The card of a course or a flag shows
+only when one is chosen. Rename, delete and move are under the three dots. Drag a flag in the list of a
 course to change the order, or a course onto a stage to move it there. Lampion sorts stages by
 name and courses by category, because an order set by hand would not reach the other laptops.
 

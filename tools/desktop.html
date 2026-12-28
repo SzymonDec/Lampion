@@ -18,9 +18,11 @@ button:disabled { opacity:.45; cursor:default; }
 input, select { width:100%; padding:5px 7px; border:1px solid #b9c2bb; border-radius:6px; background:#fff; }
 input[type=checkbox] { width:auto; }
 [hidden] { display:none !important; }
-#app { display:grid; grid-template:auto 1fr auto / 1fr; height:100%; }
+#app { display:grid; grid-template:auto auto 1fr auto / 1fr; height:100%; }
 #bar { display:flex; gap:6px; align-items:center; padding:6px 12px; background:var(--card); border-bottom:1px solid var(--line); flex-wrap:wrap; }
-#bar .line { width:1px; height:22px; margin:0 6px; background:var(--line); } #bar .gap { flex:1; }
+.line { width:1px; height:22px; margin:0 6px; background:var(--line); } .gap { flex:1; }
+#menus { display:flex; gap:2px; align-items:center; padding:3px 12px; background:var(--card); } #menus button { padding:3px 10px; } #menus [data-menu], #back { border-color:transparent; } #menus [data-menu]:hover, #menus .open, #back:hover { background:var(--bg); border-color:var(--line); }
+#notice, #share { margin-right:4px; }
 #saved { color:var(--soft); min-width:70px; text-align:right; } #saved.bad { color:var(--pm); font-weight:600; }
 #stage { position:relative; overflow:hidden; background:#dfe4de; }
 #svg { width:100%; height:100%; display:block; touch-action:none; cursor:grab; user-select:none; }
@@ -30,12 +32,11 @@ input[type=checkbox] { width:auto; }
 #status { display:flex; gap:14px; padding:4px 12px; background:var(--card); border-top:1px solid var(--line); font-size:13px; white-space:nowrap; color:var(--soft); font-variant-numeric:tabular-nums; }
 #hint { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; color:var(--ink); } #hint.new { color:var(--go); font-weight:600; } #hint b + span { margin-right:14px; } #zoom { min-width:44px; text-align:right; } #where { min-width:160px; text-align:right; }
 .card { background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:0 2px 8px #0002; padding:10px 12px; overflow-wrap:anywhere; }
-#tools { position:absolute; left:12px; top:12px; display:grid; gap:2px; padding:5px; }
-#tools button { display:grid; justify-items:center; gap:1px; width:70px; padding:5px 2px; border-color:transparent; font-size:12px; }
-#tools svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; }
+#tools { display:flex; gap:2px; align-items:center; margin-right:14px; } #tools button { display:flex; align-items:center; gap:5px; padding:4px 8px; border-color:transparent; } #tools button:hover:enabled { border-color:var(--line); }
+#tools svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; }
 #side { position:absolute; right:12px; top:12px; bottom:12px; width:290px; display:flex; flex-direction:column; gap:8px; overflow:auto; pointer-events:none; }
 #side > * { pointer-events:auto; flex:none; }
-#spot { position:absolute; left:108px; bottom:12px; width:350px; max-height:calc(100% - 24px); overflow:auto; }
+#spot { position:absolute; left:12px; bottom:12px; width:350px; max-height:calc(100% - 24px); overflow:auto; }
 .dots { border-color:transparent; padding:2px 8px; font-weight:700; }
 .tab { display:inline-flex; } .tab .dots { margin-left:-1px; border-color:#b9c2bb; border-radius:0 6px 6px 0; } .tab button.on { border-radius:6px 0 0 6px; }
 .drop { outline:3px solid #e08a00; } .moving { position:relative; z-index:5; pointer-events:none; background:#fff3d9 !important; color:var(--ink) !important; box-shadow:0 3px 10px #0004; }
@@ -43,7 +44,7 @@ input[type=checkbox] { width:auto; }
 #menu button { display:block; width:100%; text-align:left; border-color:transparent; } #menu button:hover:enabled { background:var(--bg); } #menu .key { float:right; margin-left:24px; color:var(--soft); } #menu .soft { padding:7px 10px 1px; font-size:12px; }
 .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; } .chip { display:flex; align-items:center; gap:5px; border:1px solid var(--line); border-radius:6px; padding:2px 2px 2px 8px; font-weight:600; } .chip select { width:auto; border:0; }
 h2 { font-size:15px; margin:18px 0 6px; } h2:first-child { margin-top:0; }
-.tabs { display:flex; gap:4px; flex-wrap:wrap; }
+.tabs { display:flex; gap:4px; flex-wrap:wrap; align-items:center; } #stages { margin-right:18px; } .tabs > .soft:not(:empty) { margin-right:4px; }
 .big { font-size:20px; font-weight:600; } .soft { color:var(--soft); }
 .row { display:flex; gap:6px; align-items:center; margin:4px 0; } .row > .grow { flex:1; min-width:0; }
 .list { border:1px solid var(--line); border-radius:6px; margin-top:6px; } .list a { color:inherit; text-decoration:none; } .list a:hover { text-decoration:underline; } .card > p:first-child { margin-top:0; } .list .row { margin:0; padding:4px 6px; border-bottom:1px solid var(--line); } .list .row:last-child { border:0; }
@@ -55,6 +56,7 @@ label.field { display:block; margin:6px 0; } label.field span { display:block; c
 .two { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
 summary { cursor:pointer; color:#8a5500; font-weight:600; margin-top:8px; }
 dialog { border:0; border-radius:10px; padding:18px; max-width:560px; width:90%; box-shadow:0 10px 40px #0005; } dialog::backdrop { background:#0005; }
+th { text-align:left; padding:3px 18px 3px 0; white-space:nowrap; vertical-align:top; }
 pre { white-space:pre-wrap; font:inherit; margin:8px 0; max-height:50vh; overflow:auto; }
 #home { max-width:620px; margin:40px auto; padding:0 16px; } #home .box { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin:12px 0; }
 </style>
@@ -81,21 +83,28 @@ pre { white-space:pre-wrap; font:inherit; margin:8px 0; max-height:50vh; overflo
 </div>
 
 <div id="app" hidden>
-  <div id="bar">
-    <button id="back" title="All projects">&#8249; <b id="title"></b></button><span class="line"></span>
-    <div class="tabs" id="stages"></div><span class="line"></span><div class="tabs" id="tabs"></div>
-    <span class="gap"></span><button id="notice" hidden></button><button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Y)">Redo</button><button id="fit">Whole map</button>
-    <button id="files">Files &#9662;</button><button id="share" title="Plan together on several laptops">Share</button><span id="saved" role="status"></span>
+  <div id="menus"><button id="back" title="All projects">&#8249; <b id="title"></b></button><span class="line"></span>
+    <button data-menu="file">File</button><button data-menu="edit">Edit</button><button data-menu="view">View</button><button data-menu="tools">Tools</button><button data-menu="help">Help</button>
+    <span class="gap"></span><button id="notice" hidden></button><button id="share" title="Plan together on several laptops">Share</button><span id="saved" role="status"></span>
   </div>
-  <div id="stage"><svg id="svg" aria-label="Map"><g id="pic"><image id="img"/></g><g id="over"></g></svg>
-    <div id="tools" class="card">
+  <div id="bar">
+    <div id="tools">
+      <button id="undo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M8 4L4 8l4 4M4 8h9a5 5 0 0 1 0 10H8"/></svg></button>
+      <button id="redo" title="Redo (Ctrl+Y)" aria-label="Redo"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M14 4l4 4-4 4M18 8H9a5 5 0 0 0 0 10h5"/></svg></button>
+      <span class="line"></span>
+      <button id="in" title="Zoom in (+ or F7)" aria-label="Zoom in"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="9.500" cy="9.500" r="6"/><path d="M14 14l5 5M6.500 9.500h6M9.500 6.500v6"/></svg></button>
+      <button id="out" title="Zoom out (- or F8)" aria-label="Zoom out"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="9.500" cy="9.500" r="6"/><path d="M14 14l5 5M6.500 9.500h6"/></svg></button>
+      <button id="fit" title="Show the whole map" aria-label="Show the whole map"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M3 8V3h5M14 3h5v5M19 14v5h-5M8 19H3v-5"/><rect x="7" y="7.500" width="8" height="7"/></svg></button>
+      <span class="line"></span>
       <button data-tool="move" title="Select (E): click a flag to edit it, drag it to move it"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M6 3l11 8-5 1 3 6-2.500 1-3-6-3.500 4z"/></svg>Select</button>
       <button data-tool="flag" title="Flag (S): click the map to add flags"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="7"/><circle cx="11" cy="11" r=".7"/></svg>Flag</button>
-      <button data-tool="start" title="Add a start"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 3l8 14H3z"/></svg>Start</button>
-      <button data-tool="finish" title="Add a finish"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="8"/><circle cx="11" cy="11" r="4.500"/></svg>Finish</button>
+      <button data-tool="start" title="Click the map to add a start"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 3l8 14H3z"/></svg>Start</button>
+      <button data-tool="finish" title="Click the map to add a finish"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="8"/><circle cx="11" cy="11" r="4.500"/></svg>Finish</button>
       <button data-tool="course" title="Course (P): click the flags of a course in order"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="5" cy="16" r="3"/><circle cx="17" cy="6" r="3"/><path d="M7.500 14l7-6"/></svg>Course</button>
-      <button id="more" title="Bend, Who hangs what"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M4 11h.1M11 11h.1M18 11h.1" stroke-width="3.500" stroke-linecap="round"/></svg>More</button>
     </div>
+    <div class="tabs" id="stages"></div><div class="tabs" id="tabs"></div>
+  </div>
+  <div id="stage"><svg id="svg" aria-label="Map"><g id="pic"><image id="img"/></g><g id="over"></g></svg>
     <div id="spot" class="card" hidden></div>
     <div id="side">
       <div id="questions" class="card" hidden></div><div id="imported" class="card" hidden></div><div id="sharing" class="card" hidden></div><div id="people" class="card" hidden></div><div id="course" class="card" hidden></div>
@@ -265,7 +274,7 @@ function hints() {
 }
 // Flags and lines look the same from "Whole map" inwards. Further out they shrink with the map, so they never cover it.
 function flagSize() {
-  const r = $("stage").getBoundingClientRect(), whole = Math.min(Math.max(100, r.width - 420) / S.map.width, Math.max(100, r.height - 24) / S.map.height);
+  const r = $("stage").getBoundingClientRect(), whole = Math.min(Math.max(100, r.width - 330) / S.map.width, Math.max(100, r.height - 24) / S.map.height);
   return Math.min(1, Math.max(.4, view.k / whole));
 }
 function draw() {
@@ -318,7 +327,7 @@ function draw() {
     if (!a.lat) return; const [x, y] = screen(a);
     o.append(g("g", { class: "pick", "data-pick": i }, g("circle", { cx: x, cy: y, r: 18, fill: "#ffc94066", stroke: "#e08a00", "stroke-width": 3 }), g("text", { x, y: y - 24, "text-anchor": "middle", "font-size": 20, "font-weight": 700, fill: "#8a5500", stroke: "#fff", "stroke-width": 5, "paint-order": "stroke" }, letter(i))));
   });
-  document.querySelectorAll("[data-tool]").forEach(b => b.classList.toggle("on", b.dataset.tool === tool)); $("more").classList.toggle("on", tool === "bend" || tool === "assign");
+  document.querySelectorAll("[data-tool]").forEach(b => b.classList.toggle("on", b.dataset.tool === tool));
   $("svg").classList.toggle("adding", !["move", "course", "assign"].includes(tool));
   const tip = hints(); if ($("hint").dataset.tip !== `${tip}`) $("hint").replaceChildren(...tip.flatMap(([key, text]) => key ? [h("b", { textContent: key + ": " }), h("span", { textContent: text })] : [text])); $("hint").dataset.tip = tip; $("hint").className = noted ? "new" : "";
   const size = view.k / (S.map.metres_per_pixel / S.scale * 1000 * 96 / 25.4); $("zoom").textContent = `${size < 10 ? size.toPrecision(2) : num(size)}x`;  // 96 dots per inch, as Mapper counts it
@@ -331,7 +340,7 @@ const letter = i => String.fromCharCode(65 + i);
 let deciding = null;
 // One question about lists that disagree. The map stays free, so both places can be seen. Null means stop.
 function decide(c, count) {
-  const locked = ["bar", "tools", "side", "spot"].map($);
+  const locked = ["menus", "bar", "side", "spot"].map($);
   return new Promise(done => {
     const end = i => { deciding = null; $("decide").hidden = true; locked.forEach(x => x.inert = false); draw(); done(i); };
     deciding = { choices: c.choices, end }; sel = c.id.split("@")[0]; locked.forEach(x => x.inert = true);
@@ -344,7 +353,7 @@ function decide(c, count) {
 }
 // The part of the map that no card covers.
 function free() {
-  const r = $("stage").getBoundingClientRect(), x = $("tools").offsetWidth + 24, right = [...$("side").children].some(e => !e.hidden) ? $("side").offsetWidth + 24 : 12;
+  const r = $("stage").getBoundingClientRect(), x = 12, right = [...$("side").children].some(e => !e.hidden) ? $("side").offsetWidth + 24 : 12;
   return { x, y: 12, w: Math.max(100, r.width - x - right), h: r.height - 24 };
 }
 function fit() {
@@ -368,7 +377,7 @@ function setRole(c, id, role) {
 }
 // A small list of things to do. A text is a heading, [text, null] can't be chosen now.
 function menu(e, items) {
-  e.preventDefault(); const m = $("menu"), r = e.type === "contextmenu" ? { left: e.clientX, bottom: e.clientY } : e.currentTarget.getBoundingClientRect(); if (m.matches(":popover-open")) m.hidePopover();
+  e.preventDefault(); const m = $("menu"); m.dataset.from = ""; const r = e.type === "contextmenu" ? { left: e.clientX, bottom: e.clientY } : e.currentTarget.getBoundingClientRect(); if (m.matches(":popover-open")) m.hidePopover();
   m.replaceChildren(...items.map(i => typeof i === "string" ? h("div", { className: "soft", textContent: i }) : h("button", { disabled: !i[1], onclick: () => { m.hidePopover(); i[1](); } }, i[2] ? h("span", { className: "key", textContent: i[2] }) : null, i[0])));
   m.showPopover(); m.style.left = Math.min(r.left, innerWidth - m.offsetWidth - 8) + "px"; m.style.top = Math.min(r.bottom + 4, innerHeight - m.offsetHeight - 8) + "px";
 }
@@ -424,13 +433,13 @@ function courseCard(c) {
     h("div", {}, `${(i.length / 1000).toFixed(2)} km \u00B7 ${i.pk} PK`, i.basic != null ? h("span", { title: `Suggested limit: ${i.per_km} min per km.${c.climb == null ? " Climb is not included yet." : ""} Add time yourself for tasks, a difficult map or bad weather.` }, " \u00B7 ", h("b", { textContent: `${i.basic} + ${i.late} min` })) : ""),
     [c.climb != null && `climb ${c.climb} m`, c.night && "night", i.basic == null && "no time limit: the name has no category, such as TZ"].filter(x => x).map(x => h("span", { className: "soft", textContent: x + " " })).reduce((d, x) => (d.append(x), d), h("div")),
     checks.length ? h("details", { open: checking, ontoggle: e => checking = e.target.open }, h("summary", { textContent: `${checks.length} to check` }), ...checks) : "",
-    c.entries.length ? list : h("p", { className: "soft", textContent: "Choose Course on the left. Then click the start, the flags in order, and the finish." }), changedBy("course/" + c.name) || "");
+    c.entries.length ? list : h("p", { className: "soft", textContent: "Press P, or choose Course at the top. Then click the start, the flags in order, and the finish." }), changedBy("course/" + c.name) || "");
 }
 function panel() {
   if (moving || document.activeElement?.closest(".card") && document.activeElement.dataset.dirty) return;
   const c = current(), days = staged();
-  $("stages").replaceChildren(...days ? stages().map(stageTab) : [], h("button", { textContent: days ? "+" : "+ Stage", title: "Add a stage, such as D1", onclick: addStage }));
-  $("tabs").replaceChildren(...inStage().map(courseTab), h("button", { textContent: inStage().length ? "+" : "+ Course", title: "Add a course, such as TZ", onclick: addCourse }));
+  $("stages").replaceChildren(h("span", { className: "soft", textContent: days ? "Stage" : "" }), ...days ? stages().map(stageTab) : [], h("button", { textContent: days ? "+" : "+ Stage", title: "Add a stage, such as D1", onclick: addStage }));
+  $("tabs").replaceChildren(h("span", { className: "soft", textContent: inStage().length ? "Course" : "" }), ...inStage().map(courseTab), h("button", { textContent: inStage().length ? "+" : "+ Course", title: "Add a course, such as TZ", onclick: addCourse }));
   $("course").hidden = !c || tool === "assign"; if (c) courseCard(c);
   $("names").replaceChildren(...people().map(n => h("option", { value: n })));
   const p = $("people"); p.hidden = tool !== "assign"; p.replaceChildren();
@@ -655,12 +664,12 @@ svg.addEventListener("contextmenu", e => {
 
 /* ---------- buttons ---------- */
 document.querySelectorAll("[data-tool]").forEach(b => b.onclick = use(b.dataset.tool));
-$("fit").onclick = fit;
+$("fit").onclick = fit; $("in").onclick = () => zoom(1); $("out").onclick = () => zoom(-1);
 $("undo").onclick = () => step(undo, redo); $("redo").onclick = () => step(redo, undo, true);
 // The same keys as in OpenOrienteering Mapper.
 const shift = (x, y) => () => { const r = $("stage").getBoundingClientRect(); view.x -= x * r.width / 4; view.y -= y * r.height / 4; draw(); };
 const KEYS = { e: use("move"), s: use("flag"), p: use("course"), "+": () => zoom(1), "=": () => zoom(1), "-": () => zoom(-1), F7: () => zoom(1), F8: () => zoom(-1),
-  ArrowUp: shift(0, -1), ArrowDown: shift(0, 1), ArrowLeft: shift(-1, 0), ArrowRight: shift(1, 0), Delete: () => remove(), Escape: use("move") };
+  ArrowUp: shift(0, -1), ArrowDown: shift(0, 1), ArrowLeft: shift(-1, 0), ArrowRight: shift(1, 0), Delete: () => remove(), Escape: use("move"), F1: () => help() };
 addEventListener("keydown", e => {
   const ctrl = (e.ctrlKey || e.metaKey) && !e.altKey, key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (ctrl && key === "s") {  // people press it from habit
@@ -675,11 +684,34 @@ addEventListener("keydown", e => {
 async function send(what) {
   if (!await idle()) return; try { const r = await call(url("/export", `&what=${what}&course=${encodeURIComponent(course || "")}` + (staged() ? `&stage=${encodeURIComponent(stage)}` : "")), {}); if (what !== "folder") tell(r.message + "\n\nThe files are in the export folder of this project."); } catch (e) { tell(e.message); }
 }
-$("files").onclick = e => { const c = current(); menu(e, ["Phones", ["File for phones", () => send("phone")], ["Combine phones", () => $("csvs").click()],
-  "Print", [c ? `Map of ${course}, for Corel` : "Map for Corel: choose a course first", c && (() => send("corel"))], [c ? `Answer key of ${course} (secret)` : "Answer key: choose a course first", c && (() => send("key"))],
-  [`All controls${stage ? " of " + stage : ""} (secret)`, () => send("all")], "Mapper", ["Flags to Mapper", () => send("mapper")], ["Flags from Mapper", () => $("omap").click()],
-  "Project", ["Replace the map", () => $("mapFiles").click()], ["Open the export folder", () => send("folder")]]); };
-$("more").onclick = e => { menu(e, [["Bend: go around a lake or a fence", use("bend")], ["Who hangs what", use("assign")]]); };
+// The menus have the names and the order of Mapper. What Mapper doesn't know is where people would look for it.
+const doing = x => tool === x ? "\u2713" : "";
+const MENUS = {
+  file: () => { const c = current(); return [["All projects", () => $("back").click()], ["Share this event", () => { sharing = true; sharingPanel(); }], "Phones", ["File for phones", () => send("phone")], ["Combine phones", () => $("csvs").click()],
+    "Print", [c ? `Map of ${course}, for Corel` : "Map for Corel: choose a course first", c && (() => send("corel"))], [c ? `Answer key of ${course} (secret)` : "Answer key: choose a course first", c && (() => send("key"))],
+    [`All controls${stage ? " of " + stage : ""} (secret)`, () => send("all")], "Mapper", ["Flags to Mapper", () => send("mapper")], ["Flags from Mapper", () => $("omap").click()],
+    "Project", ["Replace the map", () => $("mapFiles").click()], ["Open the export folder", () => send("folder")]]; },
+  edit: () => [["Undo", undo.length && (() => $("undo").click()), "Ctrl+Z"], ["Redo", redo.length && (() => $("redo").click()), "Ctrl+Y"], [sel ? `Delete ${label(byId(sel))}` : "Delete: choose a flag first", sel && remove, "Del"]],
+  view: () => [["Zoom in", () => zoom(1), "+"], ["Zoom out", () => zoom(-1), "-"], ["Show the whole map", fit]],
+  tools: () => [["Select", use("move"), doing("move") + " E"], ["Flag", use("flag"), doing("flag") + " S"], ["Start", use("start"), doing("start")], ["Finish", use("finish"), doing("finish")], ["Course", use("course"), doing("course") + " P"], ["Bend: go around a lake or a fence", use("bend"), doing("bend")], ["Who hangs what", use("assign"), doing("assign")]],
+  help: () => [["Mouse and keys", help, "F1"]],
+};
+const menuButtons = [...document.querySelectorAll("[data-menu]")], isOpen = () => $("menu").matches(":popover-open") && $("menu").dataset.from;
+function openMenu(b) { menu({ type: "click", currentTarget: b, preventDefault() {} }, MENUS[b.dataset.menu]()); $("menu").dataset.from = b.dataset.menu; menuButtons.forEach(x => x.classList.toggle("open", x === b)); }
+$("menu").addEventListener("toggle", () => isOpen() || menuButtons.forEach(x => x.classList.remove("open")));
+for (const b of menuButtons) {
+  let was = false, came = 0; b.onpointerdown = () => was = isOpen() === b.dataset.menu && Date.now() - came > 500;  // a second click closes it
+  b.onclick = e => { if (was && e.detail) $("menu").hidePopover(); else openMenu(b); was = false; };
+  b.onpointerenter = () => { if (isOpen() && isOpen() !== b.dataset.menu) { came = Date.now(); openMenu(b); } };
+}
+addEventListener("keydown", e => {  // arrows work in an open menu
+  if (!$("menu").matches(":popover-open")) return; const items = [...$("menu").querySelectorAll("button:enabled")], i = items.indexOf(document.activeElement), side = { ArrowLeft: -1, ArrowRight: 1 }[e.key], n = menuButtons.length;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); items[e.key === "ArrowDown" ? (i + 1) % items.length : (i < 1 ? items.length : i) - 1]?.focus(); }
+  else if (side && isOpen()) { e.preventDefault(); openMenu(menuButtons[(menuButtons.findIndex(b => b.dataset.menu === isOpen()) + side + n) % n]); $("menu").querySelector("button:enabled")?.focus(); }
+});
+const help = () => ask([h("h2", { textContent: "Mouse and keys" }), h("p", { className: "soft", textContent: "Most are the same as in OpenOrienteering Mapper." }), h("table", {}, ...[["Wheel, or + and -", "zoom"], ["Middle button, or the arrows", "move the map"], ["Left button on an empty place", "move the map. Mapper selects objects this way"],
+  ["Right button", "tools, and copy the position"], ["E", "Select: click a flag to edit it, drag it to move it"], ["S", "Flag: click the map to add flags"], ["P", "Course: click its flags in order"], ["Esc", "stop, back to Select"], ["Delete", "delete the chosen flag"], ["Ctrl+Z, Ctrl+Y", "undo, redo"],
+  ["Ctrl+S", "not needed: Lampion saves every change by itself"]].map(([k, t]) => h("tr", {}, h("th", { textContent: k }), h("td", { textContent: t }))))]);
 $("omap").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f || !await idle()) return; try { const r = await call(url("/from-mapper"), f, true); await load(true); seeCard(r.message); } catch (x) { tell(x.message); } };
 $("csvs").onchange = async e => {
   const files = await Promise.all([...e.target.files].map(async f => ({ name: f.name, data: await base64(f) }))); e.target.value = ""; if (!files.length || !await idle()) return;
