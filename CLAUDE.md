@@ -6,7 +6,7 @@ a few hours before the start. Both use the same list.
 
 **Start here:** `docs/plan.md` says what the current step is. Work only on that step.
 Some steps have their own page in `docs/`. From step 7 the details are in
-`docs/plan-laptop.md`.
+`docs/plan-laptop.md`. The weak points and what comes later are in `docs/roadmap.md`.
 
 - **Laptop:** the heart of planning and editing. People open it as
   `Lampion.exe` (built by `tools/build_windows.py`). Today it is the browser version in
@@ -15,6 +15,10 @@ Some steps have their own page in `docs/`. From step 7 the details are in
 - **Phone (Flutter):** a light, fast tool for the forest. My orienteering map is the first
   screen and the base of everything. On it I see the flags, fix their places, hang them
   and add new ones. The phone never edits courses or roles.
+
+**Folders:** `lib/core` has the rules in plain Dart, without screens or packages. `lib/phone`
+has the screens, the database and GPS. `tools/` is the laptop app. A rule that both use is in
+both: change both, then run `python tools/make_fixtures.py`, so the tests compare them.
 
 `docs/how-it-works.md` has the drawings. Update it when a decision changes.
 
@@ -33,7 +37,9 @@ I know basic programming, but not Flutter or Dart. I want to learn.
 2. **Nothing needs the internet.** No server and no accounts of our own. Sync between
    laptops uses a shared folder, and work goes on when it isn't there.
 3. **Never commit real event data.** Real lists, maps and photos belong in
-   `private/`, which git ignores. Tests use made-up places only.
+   `private/`, which git ignores. Tests use made-up places only. This repository is public, with
+   the plans and the laptop app. The signing key is in `private/signing/`: never commit,
+   print or send it.
 4. **Ask for little in the forest.** Large buttons, few taps, usable in the
    cold and the dark.
 5. **Never suggest map puzzles or changes to a map.** The map maker does that.
@@ -99,6 +105,10 @@ is needed to place a position on the picture. No map package is needed:
   Show it with `InteractiveViewer` and draw the flags on top. The way back, from the
   picture to a position, is in `docs/step-3-map.md`.
 
+**The files between laptops and phones** are in `docs/event-format.md`: the id of the event, the
+changes of every device, and what happens to older files and unknown words. Change that page
+first, then the code.
+
 **Between phone and laptop** goes one file, sent with the phone's share menu (Quick
 Share) or a USB cable. Don't build Bluetooth or a server.
 
@@ -117,11 +127,12 @@ Share) or a USB cable. Don't build Bluetooth or a server.
 
 ## Git
 
-Work on one branch per step, never directly on main. Ask me before you merge or
-push.
+Work on one branch per step, never directly on `master`. Ask me before you merge or
+push. How to release a version is in `docs/release.md`.
 
 ## Before you say a step is finished
 
-Run `dart format .`, `flutter analyze` and `flutter test`, and fix what they report.
+Run `dart format .`, `flutter analyze` and `flutter test`, and fix what they report. If you
+changed `tools/`, also run `python -m unittest discover -s tools -p "test_*.py"`.
 
 Then update the status of the step in `docs/plan.md`.

@@ -2,7 +2,10 @@
 
 For Claude Code: read this file, then `CLAUDE.md`. Work only on the current step.
 
-**Current step: checking steps 1-6** on my real phone and laptops, before JAKUZA. Everything is
+**The prototype is closed** (28 December, `v0.1.0`). Version 0.2.0 has the strong core: see
+`docs/roadmap.md`.
+
+**Current step: checking version 0.2.0** on my real phone and laptops, before JAKUZA. Everything is
 built. Don't start step 7 before I say so.
 
 | Step | What | Where | Status |
@@ -14,6 +17,7 @@ built. Don't start step 7 before I say so.
 | 5 | Sync between laptops | Laptop, `Lampion.exe` | Built 24 Dec, tested with two windows on one computer. Check it with a friend and a real Google Drive |
 | 6 | Send the list back, keep events apart | Phone | Built 24 Dec, tested on the emulator. Check Quick Share on my phone |
 | 6b | Easier files: one file, events and loading on one screen, a tap in WhatsApp | Phone and laptop | Built 25 Dec, tested on the emulator. Check WhatsApp and Messenger on my phone |
+| 6c | The core: one way to put lists together, our own signature, a second copy of every list | Phone and laptop | Built 28 Dec (0.2.0), tested on the emulator. Check it on my phone, see below |
 | | **JAKUZA, 15-17 January 2027** | | |
 | 7-20 | The new laptop app | Laptop, Flutter | `docs/plan-laptop.md` |
 
@@ -41,7 +45,7 @@ their own laptop, and see each other's work.
 
 ## How we work
 
-1. One step, one GitHub issue. All work goes on `proof-of-concept` until the prototype is done.
+1. One step, one GitHub issue, one short branch from `master`. The branch `proof-of-concept` is closed.
 2. Before coding: read the existing code, say what already fits and what doesn't,
    show a short plan, and **wait for my OK**.
 3. Build only this step. Write other ideas at the end of your message.
@@ -127,17 +131,29 @@ empty `moved_lat` and `moved_lon`.
 - two events are on the phone and nothing is mixed
 - deleting an event that hasn't been sent back needs a clear second confirmation
 
+### 6c. The core (built, check on my phone)
+Every phone writes down its own changes, as the laptops do, and sends them with its list. The
+laptop puts all of them together. See `docs/event-format.md`.
+**Before the first install:** send the list from the old app and remove the old app. It has the
+old test signature, so the new one can't update it. This is needed only once.
+**Done when:**
+- the new app is on my phone, and the next version installs over it without losing a flag
+- after I hang a flag, there is a file in Documents/Lampion on the phone
+- "Combine phones" reads the lists of two phones, and asks when both hung the same flag
+- the same list read twice changes nothing
+- an older plan loaded by mistake is refused
+
 ## Dates
 
 | When | Build | Also due |
 |---|---|---|
-| 24-27 Dec | 3 | 26 Dec: online map update |
-| 28-30 Dec | 4 | |
-| 31 Dec-3 Jan | 5 | 2 Jan: field map update |
+| 24-28 Dec | 1-6c, all built | 26 Dec: online map update |
+| 29 Dec-1 Jan | Install 0.2.0 on my phone, repairs | |
+| 31 Dec-3 Jan | Repairs | 2 Jan: field map update |
 | 2 Jan | **Forest test:** ten planned flags, move three, add five new ones, in flight mode | |
 | 4 Jan | **Sync test** with a friend at home, on an invented event | |
 | 5 Jan | No building | Courses designed together, in `Lampion.exe` |
-| 6-7 Jan | 6 | |
+| 6-7 Jan | Repairs. Install 0.2.0 or newer on every phone of the team | |
 | 8 Jan | Repairs | |
 | 9 Jan | **Team rehearsal:** two or three phones and two laptops, combine the lists | |
 | 10 Jan | **Freeze:** only repairs from now on | |
@@ -149,6 +165,7 @@ empty `moved_lat` and `moved_lon`.
 drop the map, moving flags, sync between laptops, sending the list back, or testing.
 **If the sync test fails on 4 January,** one person at a time edits the event and sends the
 project folder on, until it is repaired.
+**If 0.2.0 fails the forest test,** we use `v0.1.0` at JAKUZA. Decide this by 4 January.
 **If the app has lost an entry by 10 January,** only I try it at JAKUZA.
 
 ## JAKUZA

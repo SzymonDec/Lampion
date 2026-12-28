@@ -3,6 +3,9 @@
 For Claude Code: this continues `docs/plan.md`, which says what the current step is.
 Work only on that step. **Don't start step 7 before I say so.**
 
+**Already done in version 0.2.0:** most of step 11 (shared rules, checked against Python; the check
+for other flags that hang near a PK is missing) and the id of an event from step 12. See `docs/roadmap.md`.
+
 **This starts after JAKUZA.** At JAKUZA I use `Lampion.exe`, which already does more than
 the first steps here. Until then all building time goes to the phone.
 

@@ -45,6 +45,15 @@ file. Every laptop reads all the files and gets the same event from them. If two
 changed the same thing without seeing each other's change, Lampion asks which one is right.
 The code is in `tools/sync.py`.
 
+A phone works the same way: it writes down its own changes and sends them with its list. The
+laptop puts them in `changes/`, next to its own. So laptops and phones are put together by the
+same rules. The details of the files are in `docs/event-format.md`.
+
+The code of the phone app has two folders: `lib/core` has the rules (no screens, no Android)
+and `lib/phone` has the screens, the database and GPS. The laptop's rules are in Python. It
+writes its answers for made-up examples to `test/fixtures/`, and the phone's tests must give
+the same answers.
+
 ```mermaid
 flowchart LR
   mapper["OpenOrienteering<br/>Mapper"]
@@ -61,7 +70,9 @@ flowchart LR
     direction TB
     phone["Lampion app<br/>(Flutter)"]
     db[("Database<br/>and photos")]
+    copy[("Second copy<br/>Documents/Lampion")]
     phone <--> db
+    phone -- "after every change" --> copy
   end
   app <--> shared
   shared <--> other
@@ -119,8 +130,12 @@ Until a flag hangs, people call it by its number in brackets, such as (4). After
 code. The answer key and "All controls" draw a flag at its place on the map, never where GPS
 measured it.
 
-The phone can hold several events. The hidden ids say which event a list belongs to: one
-common id is enough. A newer list changes the plan, but never what was hung on the phone. A
+**Two copies on the phone.** After every change the app also writes the list to a file in
+Documents/Lampion. It stays there if the app is removed or can't open its database. If the
+phone is lost, both copies are lost, so send the list after each stage.
+
+The phone can hold several events. An event has a hidden id. In an older file without it, the
+ids of the flags say which event a list belongs to: one common id is enough. A newer list changes the plan, but never what was hung on the phone. A
 map has no ids, so the phone refuses a map that shows none of the flags of the open event.
 
 **The file for phones** is `<event>-for-phones.json`: the map as before, with the text of
@@ -130,7 +145,9 @@ WhatsApp, Messenger or the files app opens it in Lampion.
 **File names don't matter,** because apps such as WhatsApp change them. The phone looks at the
 contents. A list from a phone has three more columns, the same in every row: `sent_by` (the
 name of the person), `sent_at` and `sent_from` (a hidden id of the phone). The laptop reads
-them and doesn't keep them. If one phone sent two lists, the newer one counts where they
+them and doesn't keep them. A list from version 0.2.0 or newer also has `event_id` and
+`changes`, everything that was done on that phone. The rest of this section and the next one
+are only for lists without `changes`, from an older phone or from Excel. If one phone sent two lists, the newer one counts where they
 differ, but a flag that hangs in only one of them stays hung. A phone asks before it loads a
 list from another phone.
 
