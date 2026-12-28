@@ -151,7 +151,7 @@ class _MapScreenState extends State<MapScreen> {
         _event = events.where((e) => e.isOpen).firstOrNull;
         _hasOthers = events.any((e) => !e.isOpen);
       });
-      if (_event case final event?) unawaited(_copy(event));
+      unawaited(_copy());
     } catch (e) {
       debugPrint('Could not read the saved list: $e');
       if (mounted) setState(() => _listFailed = true);
@@ -328,6 +328,7 @@ class _MapScreenState extends State<MapScreen> {
     }
     if (!mounted) return;
     setState(() => _opening = false);
+    unawaited(_copy());
     unawaited(_watchMe(ask: true));
     final failed = messages.any((m) => m.$1 == Texts.fileProblem);
     if (wanted != null &&
@@ -550,7 +551,10 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   /// Keeps a second copy of the list outside the app, after every change.
-  Future<void> _copy(SavedEvent event) async {
+  Future<void> _copy() async {
+    final event = _event;
+    // While files are opened, the event may not have its map and name yet.
+    if (event == null || _opening) return;
     try {
       final list = '${event.id} ${utf8.decode(writeSpots(event.spots))}';
       if (event.spots.isEmpty || list == _copied) return;
