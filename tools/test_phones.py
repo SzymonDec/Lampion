@@ -113,6 +113,19 @@ class Phones(unittest.TestCase):
             self.assertIn(text, said)
         self.assertIn("nothing new", self.take(self.kuba))  # the same file again
 
+    def test_a_window_that_was_open_before_the_first_file_for_phones_can_still_save(self):
+        self.path = desktop.folder(desktop.create(dict(name="new", scale=10000, epsg=2180, files=[
+            dict(name=f.name, data=base64.b64encode(f.read_bytes()).decode()) for f in sorted(self.path.glob("example-map.p*"))]))["project"])
+        window = desktop.state(self.path)
+        self.assertIsNone(window["shared"])
+        flag = dict(id="s0000000000a", name="1", kind="flag", status="planned", code="", lat="52.1005", lon="19.6020", note="")
+        window |= desktop.save(self.path, dict(version=window["version"], spots=[flag], courses=[]))
+        desktop.export(self.path, "phone", "")  # from now on there is a log, but the window doesn't know it
+        after = desktop.save(self.path, dict(version=window["version"], spots=[flag | dict(note="wet")], courses=[]))
+        self.assertEqual((after["spots"][0]["note"], after["shared"]["questions"]), ("wet", []))
+        with self.assertRaises(desktop.Outdated):  # this window has missed a change
+            desktop.save(self.path, dict(version=window["version"], spots=[], courses=[]))
+
     def test_two_people_hang_the_same_flag(self):
         s1 = self.ids["S1"]
         self.kuba.hang(s1, "AB")

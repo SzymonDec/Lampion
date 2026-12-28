@@ -214,7 +214,7 @@ async function save() {
   try {
     const r = await call(url("/save"), { version: S.version, applied: S.shared?.applied, spots: S.spots, courses: S.courses });
     S.version = r.version; S.info = r.info; failed = ""; status("Saved");
-    if (r.shared && sent === edits && !hands()) adopt(r); else if (r.shared) S.shared.applied = own(r.shared.applied); panel();
+    if (r.shared && sent === edits && !hands()) adopt(r); else if (r.shared && S.shared) S.shared.applied = own(r.shared.applied); else if (r.shared) S.shared = r.shared; panel();
   } catch (e) {
     status("NOT saved", true); blocked = e.code === 409;  // only a reload helps then
     if (e.message !== failed) tell(e.message + (blocked ? "" : "\n\nYour last change is not saved yet. Lampion keeps trying."));

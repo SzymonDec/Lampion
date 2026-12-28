@@ -158,7 +158,8 @@ def check_free(path):
 def save(path, new):
     check_free(path)
     shared = sync.load(path)
-    if not shared and new.get("version") != version(path):
+    seen = new.get("applied")  # nothing if the log was started after this window was opened, by "File for phones"
+    if (not shared or seen is None) and new.get("version") != version(path):
         raise Outdated("The files were changed by another program or window. Reload this page before you change anything else.")
     conf, columns, _, _ = read_all(path)
     spots = new["spots"]
@@ -185,8 +186,9 @@ def save(path, new):
         courses = quietly(L.read_courses, Path(t) / "courses.csv", checked, strict=False)
     if shared:  # write down what this person changed, compared with what was on their screen
         notice_changes(path, shared)
-        before = sync.play(sync.read_logs(path), new["applied"])["parts"]
-        write_down(path, shared, sync.difference(before, sync.flatten(spots, new["courses"])), new["applied"])
+        seen = shared["applied"] if seen is None else seen  # it showed what is in the files now
+        before = sync.play(sync.read_logs(path), seen)["parts"]
+        write_down(path, shared, sync.difference(before, sync.flatten(spots, new["courses"])), dict(seen))
         update_files(path, shared)
         return state(path)
     write_files(path, conf, columns, spots, text.getvalue())
