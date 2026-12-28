@@ -122,4 +122,14 @@ void _compare(Course course, List<Spot> spots, Map answer) {
   for (final (i, n) in nearby.indexed) {
     expect(n.gap, metres(answer['nearby'][i]['gap']));
   }
+
+  expect(
+    [
+      for (final s in course.suggestDecoys(spots, scale: answer['scale']))
+        [s.spot.name, _text(s.role), s.pk.name],
+    ],
+    [
+      for (final s in answer['suggest']) [s['spot'], s['role'], s['near']],
+    ],
+  );
 }

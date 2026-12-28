@@ -42,6 +42,7 @@ MINUTES = {"TP": (27.5, 32.5), "TF": (27.5, 32.5), "TD": (27.5, 32.5),
            "TT": (25, 30), "TM": (25, 30), "TU": (22.5, 27.5), "TJ": (22.5, 27.5),
            "TZ": (20, 25), "TS": (20, 25)}
 MIN_MM = {"PS": 2, "PM": 5}  # smallest distance from the PK, in mm on the map
+NEAR_MM = 10  # a flag this close to a PK may be its decoy, in mm on the map
 
 # Simple line letters on a grid 4 wide and 6 high (y points down).
 FONT = {
@@ -452,6 +453,18 @@ def measure(name, course, spots, scale=10000, night=False, climb=None, near=100)
                 if gap <= near:
                     result["nearby"].append(dict(spot=s, near=c, gap=gap))
     return result
+
+
+def suggest(course, spots, scale=10000):
+    """Flags that may be decoys: each one near a PK and not on this course, with its nearest PK.
+
+    The role is PM where a PM may hang, PS where only a PS may, and empty if it is too close for both."""
+    nearest = {}
+    for d in measure("", course, spots, scale, near=NEAR_MM * scale / 1000)["nearby"]:
+        other = nearest.get(d["spot"]["id"])
+        if not other or d["gap"] < other["gap"]:
+            nearest[d["spot"]["id"]] = d
+    return [dict(d, role=next((r for r in ("PM", "PS") if d["gap"] >= MIN_MM[r] * scale / 1000), "")) for d in nearest.values()]
 
 
 def course_info(a):

@@ -18,6 +18,10 @@ typedef Decoy = ({CourseEntry entry, Spot pk, double gap, double least});
 /// A flag that is not on the course, but hangs close to one of its PK.
 typedef NearbyFlag = ({Spot spot, Spot pk, double gap});
 
+/// A flag that may be a decoy of [pk]. The role is [Role.none] if it hangs too
+/// close for a PS and a PM.
+typedef Suggestion = ({Spot spot, Role role, Spot pk, double gap});
+
 /// KInO ZG PTTK rules from 10 January 2020: minutes per km on foot.
 const _minutesPerKm = {
   'TP': (day: 27.5, night: 32.5),
@@ -33,6 +37,9 @@ const _minutesPerKm = {
 
 /// The smallest distance of a decoy from its PK, in mm on the map.
 const _leastMm = {Role.ps: 2, Role.pm: 5};
+
+/// A flag this close to a PK may be its decoy, in mm on the map.
+const _nearMm = 10;
 
 /// One course: the spots in the order of the walk, and the decoys.
 class Course {
@@ -119,6 +126,24 @@ class Course {
           for (final pk in controls)
             if (_between(spot, pk) <= metres)
               (spot: spot, pk: pk, gap: _between(spot, pk)),
+    ];
+  }
+
+  /// The flags that may be decoys: each one near a PK and not on this course,
+  /// with its nearest PK.
+  List<Suggestion> suggestDecoys(List<Spot> spots, {int scale = 10000}) {
+    final nearest = <String, NearbyFlag>{};
+    for (final n in flagsNearPk(spots, metres: _nearMm * scale / 1000)) {
+      final other = nearest[n.spot.id];
+      if (other == null || n.gap < other.gap) nearest[n.spot.id] = n;
+    }
+    Role roleAt(double gap) => [Role.pm, Role.ps].firstWhere(
+      (role) => gap >= _leastMm[role]! * scale / 1000,
+      orElse: () => Role.none,
+    );
+    return [
+      for (final n in nearest.values)
+        (spot: n.spot, role: roleAt(n.gap), pk: n.pk, gap: n.gap),
     ];
   }
 }

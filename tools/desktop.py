@@ -114,7 +114,7 @@ def info(name, course, spots, conf):
     m = L.measure(name, course, spots, conf["scale"], bool(own.get("night")), own.get("climb"))
     return dict(length=m["length"], pk=len(m["controls"]), basic=m["basic"], late=m["late"], per_km=m["per_km"], problems=m["problems"],
                 decoys=[dict(id=d["spot"]["id"], role=d["role"], near=d["near"]["id"], gap=d["gap"], least=d["least"]) for d in m["decoys"]],
-                nearby=[dict(id=d["spot"]["id"], near=d["near"]["id"], gap=d["gap"]) for d in m["nearby"]])
+                nearby=[dict(id=d["spot"]["id"], near=d["near"]["id"], gap=d["gap"], role=d["role"]) for d in L.suggest(course, spots, conf["scale"])])
 
 
 def read_all(path):
@@ -142,7 +142,7 @@ def course_list(conf, spots, courses):
 def state(path):
     conf, _, spots, courses = read_all(path)
     m = {k: v for k, v in get_map(path).items() if k != "jpeg"}
-    return dict(project=path.name, map=m, scale=conf["scale"], version=version(path), spots=[clean(s) for s in spots],
+    return dict(project=path.name, map=m, scale=conf["scale"], circle=L.NEAR_MM * conf["scale"] / 1000, least_ps=L.MIN_MM["PS"] * conf["scale"] / 1000, version=version(path), spots=[clean(s) for s in spots],
                 courses=course_list(conf, spots, courses), info={n: info(n, c, spots, conf) for n, c in courses.items()},
                 map_id=str(map_file(path).stat().st_mtime_ns), shared=about_sharing(path), imported=imported(path))
 

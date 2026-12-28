@@ -163,7 +163,8 @@ def answers(name, course, spots, how):
     m = L.measure(name, course, spots, **how)
     return dict(**how, length=m["length"], pk=len(m["controls"]), per_km=m["per_km"], basic=m["basic"], late=m["late"], problems=m["problems"],
                 decoys=[dict(spot=d["spot"]["name"], role=d["role"], near=d["near"]["name"], gap=d["gap"], least=d["least"], too_close=d["gap"] < d["least"]) for d in m["decoys"]],
-                nearby=[dict(spot=d["spot"]["name"], near=d["near"]["name"], gap=d["gap"]) for d in m["nearby"]])
+                nearby=[dict(spot=d["spot"]["name"], near=d["near"]["name"], gap=d["gap"]) for d in m["nearby"]],
+                suggest=[dict(spot=d["spot"]["name"], role=d["role"], near=d["near"]["name"], gap=d["gap"]) for d in L.suggest(course, spots, how["scale"])])
 
 
 def courses(folder):

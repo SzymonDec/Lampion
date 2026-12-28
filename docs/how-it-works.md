@@ -135,6 +135,13 @@ name and courses by category, because an order set by hand would not reach the o
 chosen, its flags are dark and the others pale. Flags keep their size from "Whole map" inwards.
 Further out they shrink with the map, so they don't cover it.
 
+**Circles and decoys.** Every PK of the chosen course has a dashed circle of 10 mm on the map (100 m at
+1:10 000). A flag inside it that is not on the course may be a decoy, so Lampion suggests a role: PS
+from 2 mm, PM from 5 mm, and only a warning if it is closer than 2 mm. A flag inside two circles goes
+with the nearest PK. Nothing is set until someone clicks "Add all", PS or PM, because moving a flag
+must not quietly change the answer key. "Not a decoy" is saved with the course. While the course is
+being drawn with the Course tool there are no buttons, because the next PK may be one of these flags.
+
 **After an import** (Combine phones, or Flags from Mapper) a card shows every flag that was moved,
 from where to where, and every question with all its answers. A move can be put back and an answer
 changed. The card stays until someone clicks Done. It is in `last-import.json` in the project

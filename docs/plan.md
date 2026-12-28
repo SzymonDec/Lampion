@@ -18,7 +18,7 @@ built. Don't start step 7 before I say so.
 | 6 | Send the list back, keep events apart | Phone | Built 24 Dec, tested on the emulator. Check Quick Share on my phone |
 | 6b | Easier files: one file, events and loading on one screen, a tap in WhatsApp | Phone and laptop | Built 25 Dec, tested on the emulator. Check WhatsApp and Messenger on my phone |
 | 6c | The core: one way to put lists together, our own signature, a second copy of every list | Phone and laptop | Built 28 Dec (0.2.0), tested on the emulator. Check it on my phone, see below |
-| 6d | The laptop screen: controls as in Mapper, a card with the changes of an import | Laptop, `Lampion.exe` | Built 28 Dec. Try it before the sync test on 4 January |
+| 6d | The laptop screen: controls as in Mapper, a card with the changes of an import, suggested PS and PM | Laptop, `Lampion.exe` | Built 28 Dec. Try it before the sync test on 4 January |
 | | **JAKUZA, 15-17 January 2027** | | |
 | 7-20 | The new laptop app | Laptop, Flutter | `docs/plan-laptop.md` |
 

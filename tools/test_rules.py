@@ -100,6 +100,23 @@ class Measure(unittest.TestCase):
         self.assertEqual(L.measure("TZ", self.course, [*self.spots, near], near=80)["nearby"], [])
         self.assertEqual(self.decoy(.0008, "PS")["nearby"], [])  # a decoy of this course
 
+    def suggested(self, course, *spots, **more):
+        return [(d["spot"]["name"], d["role"], d["near"]["name"]) for d in L.suggest(course, [*self.spots, *spots], **more)]
+
+    def test_flags_near_a_pk_are_suggested_as_decoys(self):
+        # North of the PK: 0.0001 = 11.1 m, 0.0002 = 22.3 m, 0.0004 = 44.5 m, 0.0005 = 55.6 m, 0.0008 = 89.0 m, 0.0010 = 111.3 m.
+        flags = [place(str(n), .003 + n / 10000, 0) for n in (2, 4, 5, 8, 10)] + [place("11", .0031, 0), place("B2", .0031, 0, "bend")]
+        self.assertEqual(self.suggested(self.course, *flags), [("2", "PS", "1"), ("4", "PS", "1"), ("5", "PM", "1"), ("8", "PM", "1"), ("11", "", "1")])
+        # At 1:15000 a PS needs 30 m, a PM 75 m, and the circle is 150 m.
+        self.assertEqual(self.suggested(self.course, *flags, scale=15000), [("2", "", "1"), ("4", "PS", "1"), ("5", "PS", "1"), ("8", "PM", "1"), ("10", "PM", "1"), ("11", "", "1")])
+
+    def test_a_flag_between_two_pk_goes_with_the_nearest(self):
+        # The second PK is 0.0010 north of the first. The flag is 66.8 m from the first and 44.5 m from the second.
+        second, flag = place("7", .0040, 0), place("2", .0036, 0)
+        course = [*self.course[:2], (second, "PK", ""), *self.course[2:]]
+        self.assertEqual(self.suggested(course, second, flag), [("2", "PS", "7")])
+        self.assertEqual(self.suggested([*course, (flag, "PM", "1")], second, flag), [])  # already on the course: never changed
+
 
 class Files(unittest.TestCase):
     def setUp(self):

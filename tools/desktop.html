@@ -52,6 +52,7 @@ h2 { font-size:15px; margin:18px 0 6px; } h2:first-child { margin-top:0; }
 .list .row.sel { background:#fff3d9; } .grab { cursor:grab; user-select:none; color:#9aa59d; } .list .x { visibility:hidden; border-color:transparent; } .row:hover > .x, .row:focus-within > .x { visibility:visible; }
 .num { width:26px; font-weight:600; } .PK { color:var(--pk); } .PS { color:var(--ps); } .PM { color:var(--pm); }
 #imported .list { max-height:45vh; overflow:auto; } .item { padding:6px 8px; border-bottom:1px solid var(--line); } .item:last-child { border:0; } #imported .item .row { border:0; padding:2px 0; }
+.decoys { border:1px solid var(--line); border-radius:6px; padding:6px 8px; margin-top:8px; } .decoy { border-top:1px solid var(--line); margin-top:6px; padding-top:6px; } .decoy a { color:inherit; } .decoy .best { border:2px solid var(--go); padding:1px 6px; color:var(--go); font-weight:700; } .decoys .many { max-height:270px; overflow:auto; } #over .near { pointer-events:none; }
 .warn { background:#fff3d9; border-left:3px solid #e08a00; padding:6px 8px; margin:6px 0; } .bad { color:var(--pm); }
 label.field { display:block; margin:6px 0; } label.field span { display:block; color:var(--soft); font-size:12px; }
 .two { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
@@ -282,6 +283,9 @@ function draw() {
   $("pic").setAttribute("transform", `translate(${view.x} ${view.y}) scale(${view.k})`);
   const o = $("over"), c = current(), roles = {}, z = flagSize(); let n = 0; o.replaceChildren();
   if (c) {
+    if (tool !== "assign") for (const e of c.entries) if (e.role === "PK") {  // a flag inside this circle may be a decoy
+      const [cx, cy] = screen(byId(e.id)); o.append(g("circle", { class: "near", cx, cy, r: S.circle / S.map.metres_per_pixel * view.k, fill: "none", stroke: "#b3009e", "stroke-opacity": .6, "stroke-width": 1.25, "stroke-dasharray": "6 5" }));
+    }
     for (const e of c.entries) roles[e.id] = e.role === "PK" ? ["PK", ++n] : [e.role, ""];
     const line = c.entries.filter(e => e.role !== "PS" && e.role !== "PM").map(e => screen(byId(e.id)));
     o.append(g("polyline", { points: line.map(p => p.join()).join(" "), fill: "none", stroke: "#b3009e", "stroke-width": 2 * z, opacity: .65 }));
@@ -424,17 +428,28 @@ function courseCard(c) {
     }, () => { const order = [...list.children].map(r => r.dataset.id); if (order.some((id, k) => id !== c.entries[k].id)) change(() => c.entries.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))); });
     list.append(row);
   });
-  const near = i.nearby.filter(x => byId(x.id) && byId(x.near) && !c.fine.includes(x.id + "-" + x.near)), close = i.decoys.filter(d => d.gap < d.least && byId(d.id) && byId(d.near));
+  const on = (id, role) => c.entries.some(e => e.id === id && (!role || e.role === role));
+  const near = i.nearby.filter(x => byId(x.id) && !on(x.id) && on(x.near, "PK") && !c.fine.includes(x.id + "-" + x.near)), maybe = near.filter(x => x.role).sort((a, b) => a.gap - b.gap), close = i.decoys.filter(d => d.gap < d.least && byId(d.id) && byId(d.near));
   const checks = c.entries.length ? [...i.problems.map(p => h("div", { className: "warn", textContent: p })),
     ...close.map(d => h("div", { className: "warn", textContent: `${label(byId(d.id))} is ${num(d.gap)} m from ${label(byId(d.near))}. It needs ${num(d.least)} m.` })),
-    ...near.map(x => h("div", { className: "warn" }, `${label(byId(x.id))} hangs ${num(x.gap)} m from ${label(byId(x.near))}, but is not on this course. `, h("div", { className: "row" },
-      ...["PS", "PM"].map(r => h("button", { className: "small", textContent: "It's a " + r, onclick: () => change(() => c.entries.push({ id: x.id, role: r, near: x.near })) })),
-      h("button", { className: "small", textContent: "It's fine", onclick: () => change(() => c.fine.push(x.id + "-" + x.near)) }))))] : [];
+    ...near.filter(x => !x.role).map(x => h("div", { className: "warn" }, `${label(byId(x.id))} is not on this course, but hangs only ${num(x.gap)} m from ${label(byId(x.near))}. Even a PS needs ${num(S.least_ps)} m. `,
+      h("button", { className: "small", textContent: "It's fine", onclick: () => { change(() => c.fine.push(x.id + "-" + x.near)); panel(); } })))] : [];
   box.replaceChildren(h("div", { className: "row" }, h("b", { className: "big grow", textContent: split(c.name).filter(x => x).join(" \u00B7 ") }), dots("this course", () => courseMenu(c))),
     h("div", {}, `${(i.length / 1000).toFixed(2)} km \u00B7 ${i.pk} PK`, i.basic != null ? h("span", { title: `Suggested limit: ${i.per_km} min per km.${c.climb == null ? " Climb is not included yet." : ""} Add time yourself for tasks, a difficult map or bad weather.` }, " \u00B7 ", h("b", { textContent: `${i.basic} + ${i.late} min` })) : ""),
     [c.climb != null && `climb ${c.climb} m`, c.night && "night", i.basic == null && "no time limit: the name has no category, such as TZ"].filter(x => x).map(x => h("span", { className: "soft", textContent: x + " " })).reduce((d, x) => (d.append(x), d), h("div")),
+    maybe.length ? decoyBox(c, maybe) : "",
     checks.length ? h("details", { open: checking, ontoggle: e => checking = e.target.open }, h("summary", { textContent: `${checks.length} to check` }), ...checks) : "",
     c.entries.length ? list : h("p", { className: "soft", textContent: "Press P, or choose Course at the top. Then click the start, the flags in order, and the finish." }), changedBy("course/" + c.name) || "");
+}
+function decoyBox(c, maybe) {  // flags inside the circles: Lampion suggests, people decide
+  const n = maybe.length, title = `${n} ${n === 1 ? "flag" : "flags"} near your controls`;
+  if (tool === "course") return h("div", { className: "decoys soft", textContent: `${title}. Finish the course first, then press Esc to make them PS or PM.` });  // the next PK may be one of them
+  const add = (x, role) => { setRole(c, x.id, role); c.entries.find(e => e.id === x.id).near = x.near; }, pk = c.entries.filter(e => e.role === "PK");
+  const button = (text, on, edit, title) => h("button", { className: on ? "small best" : "small", textContent: text, title, onclick: () => { change(edit); panel(); } });
+  return h("div", { className: "decoys" }, h("div", { className: "row" }, h("b", { className: "grow", textContent: title }), button("Add all", false, () => maybe.forEach(x => add(x, x.role)), "Add each flag with the role that is marked")),
+    h("div", { className: "many" }, ...maybe.map(x => h("div", { className: "decoy" },
+      h("div", {}, h("a", { href: "#", onclick: e => { e.preventDefault(); select(x.id); } }, h("b", { textContent: label(byId(x.id)) })), h("span", { className: "soft", textContent: ` ${num(x.gap)} m from ${pk.findIndex(e => e.id === x.near) + 1}. ${label(byId(x.near))}` })),
+      h("div", { className: "row" }, ...["PS", "PM"].map(r => button(r, r === x.role, () => add(x, r), r === x.role ? "Lampion suggests this" : "")), button("Not a decoy", false, () => c.fine.push(x.id + "-" + x.near), "Don't suggest it again for this course"))))));
 }
 function panel() {
   if (moving || document.activeElement?.closest(".card") && document.activeElement.dataset.dirty) return;
