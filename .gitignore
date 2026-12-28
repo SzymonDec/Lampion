@@ -1,9 +1,7 @@
 # Miscellaneous
-/CLAUDE.md
-/docs/
-/tools/
-/Lampion.bat
 /dist/
+/.claude/
+__pycache__/
 *.autosave
 *.class
 *.log

@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lampion</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23fff' d='M2 2h28v28z'/%3E%3Cpath fill='%23e8590c' d='M2 2v28h28z'/%3E%3C/svg%3E">
+<style>
+:root { --ink:#1d2420; --soft:#5d6862; --line:#d8ddd8; --bg:#f4f6f3; --card:#fff; --pk:#b3009e; --ps:#0062d6; --pm:#d01818; --go:#1f6b45; }
+* { box-sizing:border-box; }
+html, body { margin:0; height:100%; font:14px/1.4 "Segoe UI", system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+button, input, select { font:inherit; color:inherit; }
+button { background:var(--card); border:1px solid #b9c2bb; border-radius:6px; padding:6px 10px; cursor:pointer; }
+button:hover { border-color:var(--go); }
+button.on, button.main { background:var(--go); border-color:var(--go); color:#fff; }
+button.small { padding:2px 7px; }
+button:disabled { opacity:.45; cursor:default; }
+:focus-visible { outline:2px solid #e08a00; outline-offset:1px; }
+input, select { width:100%; padding:5px 7px; border:1px solid #b9c2bb; border-radius:6px; background:#fff; }
+input[type=checkbox] { width:auto; }
+[hidden] { display:none !important; }
+#app { display:grid; grid-template:auto 1fr / 1fr; height:100%; }
+#bar { display:flex; gap:6px; align-items:center; padding:6px 12px; background:var(--card); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+#bar .line { width:1px; height:22px; margin:0 6px; background:var(--line); } #bar .gap { flex:1; }
+#saved { color:var(--soft); min-width:70px; text-align:right; } #saved.bad { color:var(--pm); font-weight:600; }
+#stage { position:relative; overflow:hidden; background:#dfe4de; }
+#svg { width:100%; height:100%; display:block; touch-action:none; cursor:grab; user-select:none; }
+#svg.adding { cursor:crosshair; } #svg .flag, #svg .pick { cursor:pointer; }
+#decide { position:absolute; top:12px; left:50%; transform:translateX(-50%); display:grid; gap:6px; width:min(440px, 94%); padding:12px; background:var(--card); border-radius:10px; box-shadow:0 4px 20px #0005; overflow-wrap:anywhere; }
+[inert] { opacity:.5; }
+#hint { position:absolute; left:108px; top:12px; background:#1d2420e0; color:#fff; padding:6px 10px; border-radius:6px; pointer-events:none; max-width:40%; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:0 2px 8px #0002; padding:10px 12px; overflow-wrap:anywhere; }
+#tools { position:absolute; left:12px; top:12px; display:grid; gap:2px; padding:5px; }
+#tools button { display:grid; justify-items:center; gap:1px; width:70px; padding:5px 2px; border-color:transparent; font-size:12px; }
+#tools svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; }
+#side { position:absolute; right:12px; top:12px; bottom:12px; width:290px; display:flex; flex-direction:column; gap:8px; overflow:auto; pointer-events:none; }
+#side > * { pointer-events:auto; flex:none; }
+#spot { position:absolute; left:108px; bottom:12px; width:350px; max-height:calc(100% - 24px); overflow:auto; }
+.dots { border-color:transparent; padding:2px 8px; font-weight:700; }
+.tab { display:inline-flex; } .tab .dots { margin-left:-1px; border-color:#b9c2bb; border-radius:0 6px 6px 0; } .tab button.on { border-radius:6px 0 0 6px; }
+.drop { outline:3px solid #e08a00; } .moving { position:relative; z-index:5; pointer-events:none; background:#fff3d9 !important; color:var(--ink) !important; box-shadow:0 3px 10px #0004; }
+#menu { margin:0; inset:auto; position:fixed; border:1px solid var(--line); border-radius:8px; padding:5px; box-shadow:0 6px 24px #0004; min-width:170px; }
+#menu button { display:block; width:100%; text-align:left; border-color:transparent; } #menu button:hover:enabled { background:var(--bg); } #menu .soft { padding:7px 10px 1px; font-size:12px; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; } .chip { display:flex; align-items:center; gap:5px; border:1px solid var(--line); border-radius:6px; padding:2px 2px 2px 8px; font-weight:600; } .chip select { width:auto; border:0; }
+h2 { font-size:15px; margin:18px 0 6px; } h2:first-child { margin-top:0; }
+.tabs { display:flex; gap:4px; flex-wrap:wrap; }
+.big { font-size:20px; font-weight:600; } .soft { color:var(--soft); }
+.row { display:flex; gap:6px; align-items:center; margin:4px 0; } .row > .grow { flex:1; min-width:0; }
+.list { border:1px solid var(--line); border-radius:6px; margin-top:6px; } .list a { color:inherit; text-decoration:none; } .list a:hover { text-decoration:underline; } .card > p:first-child { margin-top:0; } .list .row { margin:0; padding:4px 6px; border-bottom:1px solid var(--line); } .list .row:last-child { border:0; }
+.list .row.sel { background:#fff3d9; } .grab { cursor:grab; user-select:none; color:#9aa59d; } .list .x { visibility:hidden; border-color:transparent; } .row:hover > .x, .row:focus-within > .x { visibility:visible; }
+.num { width:26px; font-weight:600; } .PK { color:var(--pk); } .PS { color:var(--ps); } .PM { color:var(--pm); }
+.warn { background:#fff3d9; border-left:3px solid #e08a00; padding:6px 8px; margin:6px 0; } .bad { color:var(--pm); }
+label.field { display:block; margin:6px 0; } label.field span { display:block; color:var(--soft); font-size:12px; }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+summary { cursor:pointer; color:#8a5500; font-weight:600; margin-top:8px; }
+dialog { border:0; border-radius:10px; padding:18px; max-width:560px; width:90%; box-shadow:0 10px 40px #0005; } dialog::backdrop { background:#0005; }
+pre { white-space:pre-wrap; font:inherit; margin:8px 0; max-height:50vh; overflow:auto; }
+#home { max-width:620px; margin:40px auto; padding:0 16px; } #home .box { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin:12px 0; }
+</style>
+</head>
+<body>
+<div id="home" hidden>
+  <h1>Lampion</h1>
+  <p class="soft">Everything stays on this computer, in the folder <b>%FOLDER%</b>, unless you share an event. Make one project for each event, or for each map. Stages that share flags must be in the same project.</p>
+  <div class="box"><h2>Open a project</h2><div id="projects" class="tabs"></div></div>
+  <div class="box"><h2>Plan together</h2><p class="soft">Someone shared a Lampion event with you in Google Drive or another shared folder.</p><button id="join">Join an event</button></div>
+  <form class="box" id="new">
+    <h2>New project</h2>
+    <label class="field"><span>Name, such as Test E1</span><input name="name" required></label>
+    <label class="field"><span>Map image AND its world file (select both: .png + .pgw, or .jpg + .jgw)</span><input name="files" type="file" multiple required accept=".png,.jpg,.jpeg,.pgw,.pngw,.jgw,.jpgw,.jpegw,.wld"></label>
+    <div class="two">
+      <label class="field"><span>Map scale 1:</span><input name="scale" type="number" value="10000" min="500" max="100000" required></label>
+      <label class="field"><span>Coordinate system of the map</span><select name="epsg">
+        <option value="2180">PL-1992 (Geoportal)</option><option value="2176">PL-2000 zone 5</option><option value="2177">PL-2000 zone 6</option>
+        <option value="2178">PL-2000 zone 7</option><option value="2179">PL-2000 zone 8</option>
+        <option value="32633">UTM 33N</option><option value="32634">UTM 34N</option></select></label>
+    </div>
+    <button class="main">Create</button>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <div id="bar">
+    <button id="back" title="All projects">&#8249; <b id="title"></b></button><span class="line"></span>
+    <div class="tabs" id="stages"></div><span class="line"></span><div class="tabs" id="tabs"></div>
+    <span class="gap"></span><button id="notice" hidden></button><button id="undo" title="Ctrl+Z">Undo</button><button id="fit">Whole map</button>
+    <button id="files">Files &#9662;</button><button id="share" title="Plan together on several laptops">Share</button><span id="saved" role="status"></span>
+  </div>
+  <div id="stage"><svg id="svg" aria-label="Map"><g id="pic"><image id="img"/></g><g id="over"></g></svg><div id="hint"></div>
+    <div id="tools" class="card">
+      <button data-tool="move" title="Click a flag to edit it, drag it to move it"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M6 3l11 8-5 1 3 6-2.500 1-3-6-3.500 4z"/></svg>Select</button>
+      <button data-tool="flag" title="Add flags"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="7"/><circle cx="11" cy="11" r=".7"/></svg>Flag</button>
+      <button data-tool="start" title="Add a start"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 3l8 14H3z"/></svg>Start</button>
+      <button data-tool="finish" title="Add a finish"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="8"/><circle cx="11" cy="11" r="4.500"/></svg>Finish</button>
+      <button data-tool="course" title="Click the flags of a course in order"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="5" cy="16" r="3"/><circle cx="17" cy="6" r="3"/><path d="M7.500 14l7-6"/></svg>Course</button>
+      <button id="more" title="Bend, Who hangs what"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M4 11h.1M11 11h.1M18 11h.1" stroke-width="3.500" stroke-linecap="round"/></svg>More</button>
+    </div>
+    <div id="spot" class="card" hidden></div>
+    <div id="side">
+      <div id="questions" class="card" hidden></div><div id="sharing" class="card" hidden></div><div id="people" class="card" hidden></div><div id="course" class="card" hidden></div>
+    </div>
+    <div id="decide" hidden></div></div>
+  <datalist id="names"></datalist>
+  <input type="file" id="omap" accept=".omap,.xmap" hidden><input type="file" id="csvs" multiple hidden><input type="file" id="mapFiles" accept=".png,.jpg,.jpeg,.pgw,.pngw,.jgw,.jpgw,.jpegw,.wld" multiple hidden>
+</div>
+<div id="menu" popover></div>
+<dialog id="box"><div id="boxText"></div><div class="row"><span class="grow"></span><button id="boxNo">Cancel</button><button id="boxOk" class="main">OK</button></div></dialog>
+
+<script>
+"use strict";
+const KEY = "%TOKEN%", $ = id => document.getElementById(id), NS = "http://www.w3.org/2000/svg";
+let who = null, S = null, project = null, tool = "move", stage = "", course = null, sel = null, view = { k: 1, x: 0, y: 0 }, undo = [], saving = false, again = false, blocked = false, failed = "", edits = 0, typedAt = 0, busy = false, away = false, syncError = "", moving = null, details = false, checking = false, asking = false, sharing = false;
+
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k in e && k !== "list" ? e[k] = v : e.setAttribute(k, v);
+  e.append(...kids.filter(k => k != null)); return e;
+}
+function g(tag, at = {}, ...kids) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(at)) e.setAttribute(k, v);
+  e.append(...kids); return e;
+}
+async function call(path, body, raw) {
+  let r, j;
+  try {
+    r = await fetch(path, body === undefined ? { headers: { "X-Lampion": KEY } } : { method: "POST", headers: { "X-Lampion": KEY }, body: raw ? body : JSON.stringify(body) });
+    j = await r.json();
+  } catch { throw Error("Lampion doesn't answer. Close this window and open Lampion again."); }
+  if (!r.ok) throw Object.assign(Error(j.error), { code: r.status }); return j;
+}
+const url = (path, more = "") => `${path}?p=${encodeURIComponent(project)}${more}`;
+function ask(content, no, yes = "OK") {
+  $("boxOk").textContent = yes; $("boxText").replaceChildren(...[].concat(content)); $("boxNo").hidden = !no; $("box").showModal();
+  return new Promise(done => { $("boxOk").onclick = () => { $("box").close(); done(true); }; $("boxNo").onclick = () => { $("box").close(); done(false); }; $("box").oncancel = () => done(false); });
+}
+const tell = text => ask(h("pre", { textContent: text }));
+const base64 = file => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1] || ""); r.onerror = no; r.readAsDataURL(file); });
+
+/* ---------- position ---------- */
+function toPx(lat, lon) {
+  const m = S.map, a = lon - m.lon0, b = lat - m.lat0, f = c => c[0] + c[1] * a + c[2] * b + c[3] * a * b;
+  return [f(m.x), f(m.y)];
+}
+function fromPx(px, py) {
+  const { x, y, lat0, lon0 } = S.map; let a = 0, b = 0;
+  for (let i = 0; i < 8; i++) {
+    const ex = x[0] + x[1] * a + x[2] * b + x[3] * a * b - px, ey = y[0] + y[1] * a + y[2] * b + y[3] * a * b - py;
+    const xa = x[1] + x[3] * b, xb = x[2] + x[3] * a, ya = y[1] + y[3] * b, yb = y[2] + y[3] * a, d = xa * yb - xb * ya;
+    a -= (ex * yb - ey * xb) / d; b -= (ey * xa - ex * ya) / d;
+  }
+  return [(lat0 + b).toFixed(7), (lon0 + a).toFixed(7)];
+}
+const screen = s => { const [x, y] = toPx(+s.lat, +s.lon); return [x * view.k + view.x, y * view.k + view.y]; };
+const metres = (a, b) => Math.hypot((a.lon - b.lon) * 111320 * Math.cos(a.lat * Math.PI / 180), (a.lat - b.lat) * 111200);
+const byId = id => S.spots.find(s => s.id === id), current = () => S.courses.find(c => c.name === course);
+const people = () => { const m = new Map(); for (const s of S.spots) for (const n of [s.person, s.hung_by]) if (n && !m.has(n.toLowerCase())) m.set(n.toLowerCase(), n); if (who && !m.has(who.toLowerCase())) m.set(who.toLowerCase(), who); return [...m.values()].sort((a, b) => a.localeCompare(b)); };
+const numbered = name => name.replace(/^S?(\d+(-\d+)*)$/i, "($1)"), plain = name => name.replace(/^S(?=\d+(-\d+)*$)/i, "");  // old lists have S11
+const label = s => s.code || numbered(s.name);  // the number is only needed until the flag hangs
+// D1-TD is on stage D1. An event without stages works as if there was one, with no name.
+const split = name => { const i = name.indexOf("-"); return i < 0 ? ["", name] : [name.slice(0, i), name.slice(i + 1)]; };
+const stages = () => [...new Set(S.courses.map(c => split(c.name)[0]))].sort((a, b) => !a - !b || a.localeCompare(b, "en", { numeric: true }));
+const RANK = ["TP", "TF", "TD", "TT", "TM", "TU", "TJ", "TZ", "TS"], rank = c => { const i = RANK.indexOf(split(c.name)[1].split(/[^A-Z]+/).find(w => RANK.includes(w))); return i < 0 ? 99 : i; };
+const inStage = (x = stage) => S.courses.filter(c => split(c.name)[0] === x).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, "en", { numeric: true })), staged = () => stages().some(x => x);
+function settle() {  // after the event has changed: what was chosen may be gone
+  if (!current()) course = null; if (!byId(sel)) sel = null;
+  if (course) stage = split(course)[0]; else if (!stages().includes(stage)) stage = stages()[0] ?? "";
+}
+const rolesOf = (s, courses) => courses.flatMap(c => { const e = c.entries.find(e => e.id === s.id); return !e || !["PK", "PS", "PM"].includes(e.role) ? [] : `${courses === S.courses ? c.name : split(c.name)[1]} ${e.role === "PK" ? c.entries.filter(x => x.role === "PK").indexOf(e) + 1 : e.role}`; }).join(", ");
+
+/* ---------- saving ---------- */
+const picture = () => JSON.stringify([S.spots, S.courses]);
+function change(edit) { const before = picture(), was = [stage, course]; edit(); changed(before, was); }
+function changed(before, was = [stage, course]) {
+  tidy(); edits++; undo.push([before, picture(), was]); if (undo.length > 100) undo.shift(); draw(); save();
+}
+function takeBack([before, after]) {  // only what this change did, and only where nobody changed it later
+  const [spots0, courses0] = JSON.parse(before), [spots1, courses1] = JSON.parse(after), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  let left = false;
+  const back = (now, old, mine, key, columns) => {
+    for (const id of new Set([...old, ...mine].map(x => x[key]))) {
+      const find = list => list.find(x => x[key] === id), [o, m, n] = [find(old), find(mine), find(now)];
+      if (same(o, m)) continue;
+      if (!o) { if (n && !same(n, m)) left = true; else if (n) now.splice(now.indexOf(n), 1); }
+      else if (!m) { if (!n) now.push(o); }
+      else if (n) for (const part of columns(o, m)) {
+        if (part.every(k => same(o[k], m[k]))) continue;
+        if (part.every(k => same(n[k], m[k]))) part.forEach(k => n[k] = o[k]); else left = true;
+      }
+    }
+  };
+  back(S.spots, spots0, spots1, "id", (o, m) => [["lat", "lon"], ...[...new Set([...Object.keys(o), ...Object.keys(m)])].filter(k => k !== "lat" && k !== "lon").map(k => [k])]);
+  back(S.courses, courses0, courses1, "name", () => [["climb", "night", "fine", "entries"]]);
+  if (left) tell("Someone else changed a part of this later, so that part stays.");
+}
+function tidy() {  // a decoy always belongs to a PK of the same course
+  for (const c of S.courses) {
+    c.entries = c.entries.filter(e => byId(e.id));
+    const pk = c.entries.filter(e => e.role === "PK").map(e => byId(e.id));
+    for (const e of c.entries) if (e.role === "PS" || e.role === "PM") {
+      if (!pk.some(p => p.id === e.near)) e.near = pk.length ? pk.reduce((a, b) => metres(byId(e.id), a) <= metres(byId(e.id), b) ? a : b).id : "";
+    }
+  }
+}
+async function save() {
+  if (blocked) return; if (saving) { again = true; return; }
+  saving = true; status("Saving..."); const sent = edits;
+  try {
+    const r = await call(url("/save"), { version: S.version, applied: S.shared?.applied, spots: S.spots, courses: S.courses });
+    S.version = r.version; S.info = r.info; failed = ""; status("Saved");
+    if (r.shared && sent === edits && !hands()) adopt(r); else if (r.shared) S.shared.applied = own(r.shared.applied); panel();
+  } catch (e) {
+    status("NOT saved", true); blocked = e.code === 409;  // only a reload helps then
+    if (e.message !== failed) tell(e.message + (blocked ? "" : "\n\nYour last change is not saved yet. Lampion keeps trying."));
+    failed = e.message;
+  }
+  saving = false; if (again) { again = false; save(); }
+}
+function status(t, bad) { $("saved").textContent = t; $("saved").className = bad ? "bad" : ""; }
+// Our own lines are on the screen already, the lines of the others are not.
+function own(applied) { const a = { ...S.shared.applied }; for (const k of S.shared.mine) if (applied[k]) a[k] = applied[k]; return a; }
+function adopt(r) {
+  const map = r.map_id !== S.map_id; S = r; if (map) showMap();
+  settle(); draw();
+}
+// In the middle of something: the event must not be replaced under our hands.
+const hands = () => drag || moving || deciding || $("box").open || $("menu").matches(":popover-open") || document.activeElement?.dataset.dirty;
+const typing = () => document.activeElement?.matches(".card input:not([type=checkbox])") && (document.activeElement.dataset.dirty || Date.now() - typedAt < 15000);
+addEventListener("focusin", () => typedAt = Date.now());
+async function together() {  // every few seconds: send our changes and show those of the others
+  if (!S?.shared || saving || blocked || typing() || hands()) return;
+  const [p, before] = [project, edits];
+  try {
+    const r = await call(url("/sync"), { applied: S.shared.applied, map_id: S.map_id });
+    if (p !== project || !S || before !== edits || saving || typing() || hands()) return; // next time
+    away = r.offline; syncError = "";
+    if (r.state) { adopt(r.state); panel(); } else sharingPanel();
+  } catch (e) { syncError = e.message; if (S?.shared && p === project) sharingPanel(); }
+}
+setInterval(async () => { if (busy) return; busy = true; try { failed ? blocked || hands() || typing() || await save() : await together(); } finally { busy = false; } }, 3000);
+// Waits until everything is saved. False if that is not possible now: then nothing may read or replace the files.
+async function idle() {
+  const wait = async () => { while (saving) await new Promise(r => setTimeout(r, 40)); };
+  await wait(); if (failed && !blocked) { await save(); await wait(); }
+  if (failed) tell("First your last change must be saved.\n\n" + failed);
+  return !failed;
+}
+
+/* ---------- drawing ---------- */
+const HINTS = { flag: "Click the map to add flags.", start: "Click the map to add a start.", finish: "Click the map to add a finish.", bend: "Click where a course must go around something, then add the bend to the course.",
+  course: "Click the start, the flags in order, and the finish. Click one again to take it off.", assign: "Choose a person on the right, then click their flags. Click a flag again to take it away." };
+function draw() {
+  $("pic").setAttribute("transform", `translate(${view.x} ${view.y}) scale(${view.k})`);
+  const o = $("over"), c = current(), roles = {}; let n = 0; o.replaceChildren();
+  if (c) {
+    for (const e of c.entries) roles[e.id] = e.role === "PK" ? ["PK", ++n] : [e.role, ""];
+    const line = c.entries.filter(e => e.role !== "PS" && e.role !== "PM").map(e => screen(byId(e.id)));
+    o.append(g("polyline", { points: line.map(p => p.join()).join(" "), fill: "none", stroke: "#b3009e", "stroke-width": 2, opacity: .65 }));
+    for (const e of c.entries) if (e.near && (e.role === "PS" || e.role === "PM")) {
+      const [a, b] = [screen(byId(e.id)), screen(byId(e.near))];
+      o.append(g("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: e.role === "PS" ? "#0062d6" : "#d01818", "stroke-width": 1.5, "stroke-dasharray": "4 3" }));
+    }
+  }
+  const days = staged(), here = new Set((c ? [c] : inStage()).flatMap(x => x.entries.map(e => e.id)));
+  for (const s of S.spots) {
+    const [x, y] = screen(s), [role, no] = roles[s.id] || [], grey = !here.has(s.id) && (days || c && s.kind !== "start" && s.kind !== "finish");
+    const mine = tool === "assign" && who && (s.person || "").toLowerCase() === who.toLowerCase();
+    const color = tool === "assign" && s.kind === "flag" ? mine ? "#1f6b45" : s.person || s.hung_by ? "#5d6862" : "#d01818" : role === "PS" ? "#0062d6" : role === "PM" ? "#d01818" : grey ? "#5d6862" : "#b3009e";
+    if (s.id === sel && measured(s)) {  // where GPS was when it was hung
+      const [hx, hy] = screen({ lat: s.hung_lat, lon: s.hung_lon });
+      o.append(g("line", { x1: x, y1: y, x2: hx, y2: hy, stroke: "#1f6b45", "stroke-width": 1.5 }), g("circle", { cx: hx, cy: hy, r: 4, fill: "#1f6b45" }));
+    }
+    const f = g("g", { class: "flag", transform: `translate(${x} ${y})`, "data-id": s.id }), at = { fill: "#fff", "fill-opacity": .35, stroke: color, "stroke-width": 2.5 };
+    if (s.id === sel) f.append(g("circle", { r: 18, fill: "#ffc94088", stroke: "#e08a00" }));
+    if (s.kind === "start") f.append(g("path", { d: "M0,-13 L11.5,7 L-11.5,7 Z", ...at }));
+    else if (s.kind === "finish") f.append(g("circle", { r: 12, ...at }), g("circle", { r: 7.5, ...at }));
+    else if (s.kind === "bend") f.append(g("rect", { x: -5, y: -5, width: 10, height: 10, ...at }));
+    else f.append(g("circle", { r: 11, ...at }), g("circle", { r: 1.6, fill: color }));
+    const t = tool === "assign" && s.kind === "flag" ? `${label(s)}: ${s.person || (s.hung_by ? "hung by " + s.hung_by : "nobody")}` : [role === "PK" ? no + "." : role === "PS" || role === "PM" ? role : "", s.kind === "bend" ? "" : label(s)].join(" ").trim();
+    const text = { x: 16, y: 5, "font-size": 14, "font-weight": 600 };
+    f.append(g("text", { ...text, stroke: "#fff", "stroke-width": 4, "stroke-linejoin": "round" }, t), g("text", { ...text, fill: color }, t));
+    const all = c || tool === "assign" ? "" : rolesOf(s, inStage()), small = { ...text, y: 18, "font-size": 11 };
+    if (all) f.append(g("text", { ...small, stroke: "#fff", "stroke-width": 3, "stroke-linejoin": "round" }, all), g("text", { ...small, fill: "#5d6862" }, all));
+    o.append(f);
+  }
+  for (const q of S.shared?.questions || []) for (const a of q.answers) if (a.lat) {
+    const [x, y] = screen(a);
+    o.append(g("circle", { cx: x, cy: y, r: 11, fill: "#ffc94055", stroke: "#e08a00", "stroke-width": 2, "stroke-dasharray": "4 3" }), g("text", { x: x + 14, y: y + 18, "font-size": 12, fill: "#8a5500" }, a.by));
+  }
+  deciding?.choices.forEach((a, i) => {
+    if (!a.lat) return; const [x, y] = screen(a);
+    o.append(g("g", { class: "pick", "data-pick": i }, g("circle", { cx: x, cy: y, r: 18, fill: "#ffc94066", stroke: "#e08a00", "stroke-width": 3 }), g("text", { x, y: y - 24, "text-anchor": "middle", "font-size": 20, "font-weight": 700, fill: "#8a5500", stroke: "#fff", "stroke-width": 5, "paint-order": "stroke" }, letter(i))));
+  });
+  document.querySelectorAll("[data-tool]").forEach(b => b.classList.toggle("on", b.dataset.tool === tool)); $("more").classList.toggle("on", tool === "bend" || tool === "assign");
+  $("svg").classList.toggle("adding", !["move", "course", "assign"].includes(tool));
+  $("hint").textContent = deciding ? "" : tool === "course" && !c ? "Choose a course at the top first." : HINTS[tool] || (!S.spots.length ? "Start with Flag, then click the map." : !S.courses.length ? "Now add a course at the top." : "");
+  $("hint").hidden = !$("hint").textContent; $("undo").disabled = !undo.length;
+}
+// Where GPS was when the flag was hung, but only if that is on this map.
+const measured = s => { if (!s.hung_lat || !s.hung_lon) return false; const [x, y] = toPx(+s.hung_lat, +s.hung_lon); return x >= 0 && y >= 0 && x <= S.map.width && y <= S.map.height; };
+const letter = i => String.fromCharCode(65 + i);
+let deciding = null;
+// One question about lists that disagree. The map stays free, so both places can be seen. Null means stop.
+function decide(c, count) {
+  const locked = ["bar", "tools", "side", "spot"].map($);
+  return new Promise(done => {
+    const end = i => { deciding = null; $("decide").hidden = true; locked.forEach(x => x.inert = false); draw(); done(i); };
+    deciding = { choices: c.choices, end }; sel = c.id.split("@")[0]; locked.forEach(x => x.inert = true);
+    $("decide").replaceChildren(h("b", { textContent: `${count} ${c.name}: which one is right?` }),
+      ...c.choices.map((x, i) => h("button", { textContent: `${letter(i)}. ` + (x.text || `${x.list}: ${x.code || "no code"}, ${x.status}${x.by ? " by " + x.by : ""}, ${x.time ? when(x.time) : "no time"}`), onclick: () => end(i) })),
+      h("span", { className: "soft", textContent: "You can also click the right place on the map." }),
+      h("button", { className: "small", textContent: "Stop, change nothing", onclick: () => end(null) }));
+    $("decide").hidden = false; const places = c.choices.filter(x => x.lat); lookAt(places.length ? places : [c]);
+  });
+}
+// The part of the map that no card covers.
+function free() {
+  const r = $("stage").getBoundingClientRect(), x = $("tools").offsetWidth + 24, right = [...$("side").children].some(e => !e.hidden) ? $("side").offsetWidth + 24 : 12;
+  return { x, y: 12, w: Math.max(100, r.width - x - right), h: r.height - 24 };
+}
+function fit() {
+  const f = free(), k = Math.min(f.w / S.map.width, f.h / S.map.height);
+  view = { k, x: f.x + (f.w - S.map.width * k) / 2, y: f.y + (f.h - S.map.height * k) / 2 }; draw();
+}
+function reveal() {  // the chosen flag must not be under a card
+  const s = byId(sel); if (!s) return; const f = free(), b = $("spot"), [x, y] = screen(s);
+  if (x > f.x + 15 && x < f.x + f.w - 15 && y > f.y + 15 && y < f.y + f.h - 15 && (b.hidden || x > b.offsetLeft + b.offsetWidth + 20 || y < b.offsetTop - 20)) return;
+  view.x += f.x + f.w * .6 - x; view.y += f.y + f.h * .4 - y; draw();
+}
+
+/* ---------- side panel ---------- */
+const num = v => v.toFixed(0);
+function setRole(c, id, role) {
+  const i = c.entries.findIndex(e => e.id === id);
+  if (!role) { if (i >= 0) c.entries.splice(i, 1); return; }
+  if (i >= 0) { c.entries[i].role = role; return; }
+  const e = { id, role, near: "" }, last = c.entries.findIndex(x => byId(x.id).kind === "finish");
+  if (role === "start") c.entries.unshift(e); else if (last >= 0 && role !== "finish") c.entries.splice(last, 0, e); else c.entries.push(e);
+}
+// A small list of things to do. A text is a heading, [text, null] can't be chosen now.
+function menu(e, items) {
+  e.preventDefault(); const m = $("menu"), r = e.type === "contextmenu" ? { left: e.clientX, bottom: e.clientY } : e.currentTarget.getBoundingClientRect(); if (m.matches(":popover-open")) m.hidePopover();
+  m.replaceChildren(...items.map(i => typeof i === "string" ? h("div", { className: "soft", textContent: i }) : h("button", { textContent: i[0], disabled: !i[1], onclick: () => { m.hidePopover(); i[1](); } })));
+  m.showPopover(); m.style.left = Math.min(r.left, innerWidth - m.offsetWidth - 8) + "px"; m.style.top = Math.min(r.bottom + 4, innerHeight - m.offsetHeight - 8) + "px";
+}
+const dots = (what, items) => h("button", { className: "dots", textContent: "\u22EF", title: `Change ${what}`, ariaLabel: `Change ${what}`, onclick: e => menu(e, items()) });
+// Drag a row or a tab with the mouse. A short press is still a click.
+function grab(el, move, drop) {
+  el.onpointerdown = e => {
+    if (e.button || e.target.closest(".x")) return; const [x, y] = [e.clientX, e.clientY];
+    const go = e => { if (!moving && Math.hypot(e.clientX - x, e.clientY - y) < 5) return; if (!moving) { moving = el; el.classList.add("moving"); } move(e, e.clientX - x, e.clientY - y); };
+    const end = e => {
+      removeEventListener("pointermove", go); removeEventListener("pointerup", end); removeEventListener("pointercancel", end); if (!moving) return;
+      const stop = c => { c.preventDefault(); c.stopPropagation(); }; addEventListener("click", stop, { capture: true, once: true }); setTimeout(() => removeEventListener("click", stop, true));
+      moving = null; if (e.type === "pointerup") drop(); panel();
+    };
+    addEventListener("pointermove", go); addEventListener("pointerup", end); addEventListener("pointercancel", end);
+  };
+}
+const stageMenu = x => [[x ? "Rename" : "Give it a name", () => renameStage(x)], ["Delete", () => deleteStage(x)]];
+const courseMenu = c => [["Rename", () => renameCourse(c)], ["Climb and night", () => climbAndNight(c)],
+  ...(staged() ? stages() : []).filter(x => x !== split(c.name)[0]).map(x => [x ? `Move to ${x}` : "Take off this stage", () => moveCourse(c, x)]), ["Move to a new stage", async () => { const r = await askFor("", ["Name of the stage, such as D1", "", "D1"]); if (r && words(r[0])) moveCourse(c, words(r[0])); }],
+  ["Delete", () => deleteCourse(c)]];
+function courseTab(c) {
+  let over = null; const [day, name] = split(c.name), b = h("button", { textContent: name, className: c.name === course ? "on" : "", title: (staged() ? "Drag it onto a stage to move it there. " : "") + (c.name === course ? "Click again to see all courses together." : ""),
+    onclick: () => { course = c.name === course ? null : c.name; draw(); panel(); }, oncontextmenu: e => menu(e, courseMenu(c)) });
+  if (staged()) grab(b, (e, dx, dy) => { b.style.transform = `translate(${dx}px, ${dy}px)`; over?.classList.remove("drop"); over = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-stage]"); if (over?.dataset.stage === day) over = null; over?.classList.add("drop"); },
+    () => { if (over) moveCourse(c, over.dataset.stage); });
+  return c.name === course ? h("span", { className: "tab" }, b, dots("this course", () => courseMenu(c))) : b;
+}
+function stageTab(x) {
+  const b = h("button", { textContent: x || "No stage", className: x === stage ? "on" : "", "data-stage": x, onclick: () => { stage = x; course = null; draw(); panel(); }, oncontextmenu: e => menu(e, stageMenu(x)) });
+  return x === stage ? h("span", { className: "tab" }, b, dots("this stage", () => stageMenu(x))) : b;
+}
+function courseCard(c) {
+  const i = S.info[c.name] || { length: 0, pk: 0, problems: [], decoys: [], nearby: [] }, box = $("course"), list = h("div", { className: "list" }); let n = 0;
+  c.entries.forEach((e, k) => {
+    const s = byId(e.id), d = i.decoys.find(x => x.id === e.id), row = h("div", { className: "row" + (s.id === sel ? " sel" : ""), "data-id": s.id },
+      h("span", { className: "grab", textContent: "\u283F", title: "Drag up or down" }), h("span", { className: "num " + e.role, textContent: e.role === "PK" ? ++n + "." : e.role === "PS" || e.role === "PM" ? e.role : "" }),
+      h("a", { href: "#", draggable: false, className: "grow", onclick: x => { x.preventDefault(); select(s.id); } }, label(s), d ? h("span", { className: d.gap < d.least ? "bad" : "soft", textContent: ` ${num(d.gap)} m from ${byId(d.near) ? label(byId(d.near)) : "?"}` }) : ""),
+      h("button", { className: "small x", textContent: "\u2715", title: "Take off the course", ariaLabel: `Take ${label(s)} off the course`, onclick: () => { change(() => c.entries.splice(k, 1)); panel(); } }));
+    grab(row, e => {
+      const rows = [...list.children], over = rows.find(r => { const b = r.getBoundingClientRect(); return r !== row && e.clientY > b.top && e.clientY < b.bottom; }); if (!over) return;
+      over[rows.indexOf(over) < rows.indexOf(row) ? "before" : "after"](row); row.scrollIntoView({ block: "nearest" });
+    }, () => { const order = [...list.children].map(r => r.dataset.id); if (order.some((id, k) => id !== c.entries[k].id)) change(() => c.entries.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))); });
+    list.append(row);
+  });
+  const near = i.nearby.filter(x => byId(x.id) && byId(x.near) && !c.fine.includes(x.id + "-" + x.near)), close = i.decoys.filter(d => d.gap < d.least && byId(d.id) && byId(d.near));
+  const checks = c.entries.length ? [...i.problems.map(p => h("div", { className: "warn", textContent: p })),
+    ...close.map(d => h("div", { className: "warn", textContent: `${label(byId(d.id))} is ${num(d.gap)} m from ${label(byId(d.near))}. It needs ${num(d.least)} m.` })),
+    ...near.map(x => h("div", { className: "warn" }, `${label(byId(x.id))} hangs ${num(x.gap)} m from ${label(byId(x.near))}, but is not on this course. `, h("div", { className: "row" },
+      ...["PS", "PM"].map(r => h("button", { className: "small", textContent: "It's a " + r, onclick: () => change(() => c.entries.push({ id: x.id, role: r, near: x.near })) })),
+      h("button", { className: "small", textContent: "It's fine", onclick: () => change(() => c.fine.push(x.id + "-" + x.near)) }))))] : [];
+  box.replaceChildren(h("div", { className: "row" }, h("b", { className: "big grow", textContent: split(c.name).filter(x => x).join(" \u00B7 ") }), dots("this course", () => courseMenu(c))),
+    h("div", {}, `${(i.length / 1000).toFixed(2)} km \u00B7 ${i.pk} PK`, i.basic != null ? h("span", { title: `Suggested limit: ${i.per_km} min per km.${c.climb == null ? " Climb is not included yet." : ""} Add time yourself for tasks, a difficult map or bad weather.` }, " \u00B7 ", h("b", { textContent: `${i.basic} + ${i.late} min` })) : ""),
+    [c.climb != null && `climb ${c.climb} m`, c.night && "night", i.basic == null && "no time limit: the name has no category, such as TZ"].filter(x => x).map(x => h("span", { className: "soft", textContent: x + " " })).reduce((d, x) => (d.append(x), d), h("div")),
+    checks.length ? h("details", { open: checking, ontoggle: e => checking = e.target.open }, h("summary", { textContent: `${checks.length} to check` }), ...checks) : "",
+    c.entries.length ? list : h("p", { className: "soft", textContent: "Choose Course on the left. Then click the start, the flags in order, and the finish." }), changedBy("course/" + c.name) || "");
+}
+function panel() {
+  if (moving || document.activeElement?.closest(".card") && document.activeElement.dataset.dirty) return;
+  const c = current(), days = staged();
+  $("stages").replaceChildren(...days ? stages().map(stageTab) : [], h("button", { textContent: days ? "+" : "+ Stage", title: "Add a stage, such as D1", onclick: addStage }));
+  $("tabs").replaceChildren(...inStage().map(courseTab), h("button", { textContent: inStage().length ? "+" : "+ Course", title: "Add a course, such as TZ", onclick: addCourse }));
+  $("course").hidden = !c || tool === "assign"; if (c) courseCard(c);
+  $("names").replaceChildren(...people().map(n => h("option", { value: n })));
+  const p = $("people"); p.hidden = tool !== "assign"; p.replaceChildren();
+  if (tool === "assign") {
+    const flags = S.spots.filter(s => s.kind === "flag"), count = n => flags.filter(s => (s.person || "").toLowerCase() === n.toLowerCase());
+    p.append(h("h2", { textContent: "Who hangs what" }), h("div", { className: "list" }, ...people().map(n => { const f = count(n); return h("div", { className: "row" + (n === who ? " sel" : "") },
+      h("a", { href: "#", className: "grow", textContent: n, onclick: e => { e.preventDefault(); who = n; draw(); panel(); } }), h("span", { className: "soft", textContent: `${f.length} flags, ${f.filter(s => ["hung", "collected"].includes(s.status)).length} hung` })); }),
+      h("div", { className: "row" }, h("span", { className: "grow bad", textContent: "Nobody yet" }), h("span", { className: "soft", textContent: `${count("").filter(s => !s.hung_by).length} flags` }))),
+      h("div", { className: "row" }, h("button", { textContent: "+ Person", onclick: async () => {
+        const i = h("input", { placeholder: "Kuba", maxLength: 30 }); i.onkeydown = e => { if (e.key === "Enter") $("boxOk").click(); }; setTimeout(() => i.focus(), 50);
+        if (await ask([h("p", { textContent: "First name or nickname, the same one they choose on the phone:" }), i], true) && i.value.trim()) { const v = i.value.trim().replace(/\s+/g, " "); who = people().find(n => n.toLowerCase() === v.toLowerCase()) || v; draw(); panel(); }
+      } })));
+  }
+  spotPanel();
+}
+const when = t => { const d = new Date(t), now = new Date(); return d.toLocaleString("en-GB", { ...(d.toDateString() === now.toDateString() ? {} : { day: "numeric", month: "short" }), hour: "2-digit", minute: "2-digit" }); };
+const changedBy = key => { const w = S.shared?.who[key]; return w ? h("p", { className: "soft", textContent: `Last changed by ${w.by}, ${when(w.at)}` }) : null; };
+function sharingPanel() {
+  const x = S.shared, q = x?.questions || [];
+  $("notice").hidden = !x || !(q.length || syncError || away); $("notice").textContent = q.length ? `${q.length} to decide` : "Not connected"; $("notice").className = q.length ? "main" : "";
+  $("notice").onclick = () => { if (q.length) asking = !asking; else sharing = !sharing; sharingPanel(); };
+  $("share").textContent = x ? "Shared" : "Share"; $("share").className = sharing ? "on" : ""; $("share").onclick = () => { sharing = !sharing; sharingPanel(); };
+  $("questions").hidden = !q.length || !asking; $("sharing").hidden = !sharing;
+  $("questions").replaceChildren(...q.length ? [h("h2", { textContent: "To decide" }), h("p", { className: "soft", textContent: "Two people changed the same thing without knowing about each other. Which one is right?" })] : [],
+    ...q.map(c => h("div", { className: "warn" }, h("b", { textContent: c.what }), c.spot ? h("button", { className: "small", style: "float:right", textContent: "Show", onclick: () => { select(c.spot); lookAt([byId(c.spot), ...c.answers.filter(a => a.lat)]); } }) : null,
+      ...c.answers.map(a => h("div", { className: "row" }, h("span", { className: "grow", textContent: `${a.by}, ${when(a.at)}: ${a.text}` }),
+        h("button", { className: "small", textContent: "Use this", onclick: async () => { if (!await idle()) return; try { adopt(await call(url("/choose"), { part: c.part, answer: a.id })); panel(); } catch (e) { tell(e.message); } } }))))));
+  if (!x) { $("sharing").replaceChildren(h("p", { className: "soft", textContent: "Your friends can plan this event on their own laptops, at the same time." }), h("button", { textContent: "Share this event", onclick: async () => { if (!await idle()) return; if (await connect(true)) await load(true); } })); return; }
+  $("sharing").replaceChildren(h("div", { className: syncError || away ? "warn" : "soft", textContent: syncError || (away ? "The shared folder is not here now. Go on working: your changes are sent when it is back." : `Shared in ${x.folder}. Changes arrive as fast as that folder is.`) }),
+    h("div", { className: "list" }, ...Object.entries(x.people).map(([n, t]) => h("div", { className: "row" }, h("span", { className: "grow", textContent: n + (n === x.me ? " (you)" : "") }), h("span", { className: "soft", textContent: `last change ${when(t)}` })))));
+}
+async function connect(sharing) {
+  const known = await call("/shared-events"), name = h("input", { value: known.name, maxLength: 30, placeholder: "Kuba" });
+  const folder = h("input", { list: "folders", value: sharing ? known.folders[0] || "" : known.events[0]?.folder || "", placeholder: "G:\\My Drive\\Jakuza" });
+  const options = sharing ? known.folders.map(f => h("option", { value: f })) : known.events.map(e => h("option", { value: e.folder, textContent: e.name }));
+  const text = sharing ? "Choose a folder that is the same on every laptop, such as one in Google Drive. Lampion makes a new folder in it. Then share that new folder with your friends in Google Drive, as Editor."
+    : "In Google Drive, find the shared folder under \"Shared with me\" and choose Organise, Add shortcut, My Drive. Google Drive for desktop then brings it to this laptop.";
+  for (;;) {
+    if (!await ask([h("p", { textContent: text }), h("label", { className: "field" }, h("span", { textContent: "Your name, which the others see" }), name),
+      h("label", { className: "field" }, h("span", { textContent: sharing ? "Folder" : known.events.length ? "Folder of the event (found on this laptop)" : "Folder of the event. None was found, so copy its address from the top of its window" }), folder), h("datalist", { id: "folders" }, ...options)], true)) return;
+    try { return await call(sharing ? url("/share") : "/join", { name: name.value, folder: folder.value }); } catch (e) { await tell(e.message); }
+  }
+}
+function lookAt(places) {  // all of them in the middle, large enough to see them apart
+  const f = free(), p = places.map(s => toPx(+s.lat, +s.lon)), [x, y] = [0, 1].map(i => p.map(q => q[i])), [a, b, c, d] = [Math.min(...x), Math.max(...x), Math.min(...y), Math.max(...y)], size = Math.max(b - a, d - c);
+  if (size) view.k = Math.min(6, Math.min(f.w, f.h) * .35 / size);
+  view.x = f.x + f.w / 2 - (a + b) / 2 * view.k; view.y = f.y + f.h / 2 - (c + d) / 2 * view.k; draw();
+}
+function spotPanel() {
+  sharingPanel();
+  const s = byId(sel), box = $("spot"); box.replaceChildren(); box.hidden = !s || tool === "course" || tool === "assign"; if (box.hidden) return;
+  const input = (key, more = {}) => h("input", { value: s[key] || "", ...more, oninput: e => e.target.dataset.dirty = 1,
+    onchange: e => { delete e.target.dataset.dirty; let v = e.target.value.trim(); if (key === "code") v = v.toUpperCase(); if (key === "name") v = plain(v.replace(/^\((.*)\)$/, "$1"));
+      if (key === "name" && (!v || S.spots.some(x => x !== s && x.name.toUpperCase() === v.toUpperCase()))) { tell(v ? `There is already a spot called ${v}.` : "A spot needs a name."); e.target.value = s.name; return; }
+      change(() => s[key] = v); panel(); } }), field = (name, key, more) => h("label", { className: "field" }, h("span", { textContent: name }), input(key, more));
+  box.append(h("div", { className: "row" }, h("b", { className: "big", textContent: label(s) }), h("div", { className: "grow" }, input("note", { placeholder: "Note, such as top of the knoll", ariaLabel: "Note" })),
+    dots("this spot", () => [[details ? "Hide details" : s.kind === "flag" ? "Code, person and status" : "Change the name", () => { details = !details; panel(); }], ["Delete", remove]])));
+  const chips = inStage().map(c => {
+    const e = c.entries.find(x => x.id === s.id), flag = s.kind === "flag";
+    return h("label", { className: "chip" }, split(c.name)[1], h("select", { className: e?.role || "", ariaLabel: `Role on ${c.name}`, onchange: x => { change(() => setRole(c, s.id, x.target.value)); panel(); } },
+      ...(flag ? ["", "PK", "PS", "PM"] : ["", s.kind]).map(r => h("option", { value: r, textContent: r ? flag ? r : "yes" : "\u2013", selected: (e?.role || "") === r }))),
+      e && (e.role === "PS" || e.role === "PM") ? h("select", { ariaLabel: `PK near it on ${c.name}`, onchange: x => change(() => e.near = x.target.value) },
+        ...c.entries.filter(x => x.role === "PK").map(x => h("option", { value: x.id, textContent: "near " + label(byId(x.id)), selected: x.id === e.near }))) : "");
+  });
+  const others = S.courses.filter(c => split(c.name)[0] !== stage && c.entries.some(e => e.id === s.id)).map(c => c.name).join(", ");
+  box.append(h("div", { className: "chips" }, ...chips), others ? h("p", { className: "soft", textContent: `Also on ${others}. Moving it changes them too.` }) : "");
+  const twin = s.code && S.spots.find(x => x !== s && (x.code || "").toUpperCase() === s.code.toUpperCase());
+  if (twin) box.append(h("div", { className: "warn" }, `Another flag has the code ${s.code} too. `, h("button", { className: "small", textContent: "Show it", onclick: () => select(twin.id) })));
+  if (s.hung_lat && s.hung_lon && !measured(s)) box.append(h("div", { className: "warn", textContent: "GPS was outside this map when this flag was hung, so the measured place is not shown." }));
+  if (!details) return;
+  if (s.kind !== "flag") box.append(field("Name", "name"));
+  else box.append(h("div", { className: "two" }, field("Code on the flag", "code", { placeholder: "known after hanging", maxLength: 6 }), s.code ? null : field("Number until it hangs", "name"),
+    field("Who hangs it", "person", { list: "names" }), h("label", { className: "field" }, h("span", { textContent: "Status" }),
+      h("select", { onchange: e => change(() => s.status = e.target.value) }, ...["planned", "hung", "collected"].map(v => h("option", { value: v, textContent: v, selected: (s.status || "planned") === v }))))));
+  if (s.hung_by) box.append(h("p", { className: "soft", textContent: `Hung by ${s.hung_by}${s.hung_at ? ", " + s.hung_at.replace("T", " ").slice(0, 16) : ""}${s.person && s.person !== s.hung_by ? ` (planned for ${s.person})` : ""}` }));
+  if (measured(s)) box.append(h("p", { className: "soft" }, `The green line goes to the place that GPS measured, ${num(metres({ lat: +s.lat, lon: +s.lon }, { lat: +s.hung_lat, lon: +s.hung_lon }))} m from here${s.accuracy ? `, accurate to about ${num(+s.accuracy)} m` : ""}. `,
+    h("button", { className: "small", textContent: "Use the measured place", onclick: () => change(() => { s.lat = s.hung_lat; s.lon = s.hung_lon; }) })));
+  const w = changedBy("spot/" + s.id); if (w) box.append(w);
+}
+function select(id) { sel = id; draw(); panel(); reveal(); }
+async function remove() {
+  const s = byId(sel); if (!s) return;
+  if (s.status === "hung" && !await ask(`${label(s)} is already hung in the forest. Delete it from the list anyway?`, true, "Delete")) return;
+  change(() => { S.spots = S.spots.filter(x => x !== s); sel = null; }); panel();
+}
+const words = text => text.toUpperCase().replace(/[-\s]+/g, " ").trim(), join = (stage, name) => stage ? `${stage}-${name}` : name;
+const newCourse = name => ({ name, climb: null, night: false, fine: [], entries: [] });
+// Asks for one or more texts. Gives them cleaned, or null.
+async function askFor(text, ...fields) {
+  const inputs = fields.map(([name, value, placeholder]) => [name, h("input", { value, placeholder, maxLength: 60, onkeydown: e => { if (e.key === "Enter") $("boxOk").click(); } })]);
+  setTimeout(() => inputs[0][1].select(), 50);
+  return await ask([h("p", { textContent: text }), ...inputs.map(([name, i]) => h("label", { className: "field" }, h("span", { textContent: name }), i))], true) ? inputs.map(([, i]) => i.value) : null;
+}
+function rename(pairs) {  // [course, new name]
+  const all = new Set(pairs.map(p => p[0])), taken = pairs.find(([, n]) => S.courses.some(x => !all.has(x) && x.name === n));
+  if (taken) return tell(`There is already a course ${taken[1]}.`);
+  const open = pairs.find(([c]) => c.name === course); change(() => { pairs.forEach(([c, n]) => c.name = n); if (open) course = open[1]; });
+  if (!stages().includes(stage)) stage = split(pairs[0][1])[0]; settle(); draw(); panel();
+}
+const moveCourse = (c, day) => rename([[c, join(day, split(c.name)[1])]]);
+async function renameCourse(c) {
+  const [day, name] = split(c.name), r = await askFor("The category in the name, such as TZ, decides the time limit.", ["Course", name, "TZ"]);
+  if (r && words(r[0])) rename([[c, join(day, words(r[0]))]]);
+}
+async function renameStage(x) {
+  const r = await askFor("", ["Name of the stage, such as D1", x, "D1"]); if (r && words(r[0])) rename(inStage(x).map(c => [c, join(words(r[0]), split(c.name)[1])]));
+}
+async function drop(text, gone) {
+  if (!await ask(h("p", { textContent: `${text} The flags stay on the map. Undo brings it back.` }), true, "Delete")) return;
+  change(() => { S.courses = S.courses.filter(c => !gone.includes(c)); }); settle(); draw(); panel();
+}
+const deleteCourse = c => drop(`Delete the course ${c.name}?`, [c]);
+const deleteStage = x => drop(`Delete ${x ? "the stage " + x : "the courses without a stage"}? ${x ? "It has these courses" : "They are"}: ${inStage(x).map(c => split(c.name)[1]).join(", ")}.`, inStage(x));
+async function climbAndNight(c) {
+  const climb = h("input", { type: "number", min: 0, value: c.climb ?? "" }), night = h("input", { type: "checkbox", checked: c.night });
+  if (!await ask([h("label", { className: "field" }, h("span", { textContent: "Climb in metres" }), climb), h("label", {}, night, " Night")], true)) return;
+  change(() => { c.climb = climb.value === "" ? null : +climb.value; c.night = night.checked; }); panel();
+}
+async function addStage() {
+  const r = await askFor("A stage is one day or one part of the event. All stages use the same map and the same flags.", ["Name of the stage", "", "D1"], ["Its courses", inStage().map(c => split(c.name)[1]).join(", ") || "TD, TU, TZ", "TD, TU, TZ"],
+    ...!staged() && S.courses.length ? [["The stage of the courses you already have. You can leave it empty", "", "D1"]] : []);
+  if (!r) return; const old = words(r[2] || ""), day = words(r[0]), names = [...new Set(r[1].split(",").map(words).filter(x => x))].map(n => join(day, n)).filter(n => !S.courses.some(c => join(old, c.name) === n));
+  if (!day || !names.length) return tell(day ? "Type at least one new course for this stage." : "A stage needs a name, such as D1.");
+  change(() => { if (old) S.courses.forEach(c => c.name = join(old, c.name)); S.courses.push(...names.map(newCourse)); stage = day; course = null; }); draw(); panel();
+}
+async function addCourse() {
+  const r = await askFor("Use the KInO category, such as TD, TM, TU or TZ. It decides the time limit.", [stage ? `New course of ${stage}` : "New course", "", "TZ"]); if (!r || !words(r[0])) return;
+  const [day, short] = split(r[0]), name = day.trim() ? join(words(day), words(short)) : join(stage, words(r[0]));  // D2-TZ works too
+  if (S.courses.some(c => c.name === name)) return tell(`There is already a course ${name}.`);
+  course = name; tool = "course"; change(() => S.courses.push(newCourse(name))); settle(); draw(); panel();
+}
+
+/* ---------- mouse ---------- */
+const svg = $("svg"); let drag = null;
+const at = e => { const r = svg.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+svg.addEventListener("pointerdown", e => {
+  if (e.button) return; if (document.activeElement) document.activeElement.blur();
+  const id = e.target.closest?.(".flag")?.dataset.id, [x, y] = at(e); svg.setPointerCapture(e.pointerId);
+  drag = { id: tool === "move" && !deciding ? id : null, hit: id, pick: e.target.closest?.(".pick")?.dataset.pick, x, y, vx: view.x, vy: view.y, moved: false };
+});
+svg.addEventListener("pointermove", e => {
+  if (!drag) return; const [x, y] = at(e); if (!drag.moved && Math.hypot(x - drag.x, y - drag.y) < 5) return;
+  if (drag.id) {
+    const s = byId(drag.id); if (!drag.moved) { drag.before = picture(); drag.p = screen(s); sel = s.id; }
+    [s.lat, s.lon] = fromPx((drag.p[0] + x - drag.x - view.x) / view.k, (drag.p[1] + y - drag.y - view.y) / view.k);
+  } else { view.x = drag.vx + x - drag.x; view.y = drag.vy + y - drag.y; }
+  drag.moved = true; draw();
+});
+svg.addEventListener("pointerup", e => {
+  const d = drag; drag = null; if (!d) return;
+  if (d.moved) { if (d.id) { changed(d.before); panel(); } return; }
+  if (deciding) { if (d.pick) deciding.end(+d.pick); return; }
+  const c = current();
+  if (tool === "assign") {
+    const s = byId(d.hit); if (!s || s.kind !== "flag") return; if (!who) return tell("Choose a person on the right first, or add one.");
+    change(() => s.person = (s.person || "").toLowerCase() === who.toLowerCase() ? "" : who); panel();
+  } else if (tool === "course" && c && d.hit) {
+    const s = byId(d.hit), on = c.entries.some(x => x.id === s.id); sel = s.id;
+    change(() => setRole(c, s.id, on ? "" : s.kind === "flag" ? "PK" : s.kind)); panel();
+  } else if (tool === "move" || tool === "course" || d.hit) select(d.hit || null);
+  else {
+    const [px, py] = [(d.x - view.x) / view.k, (d.y - view.y) / view.k];
+    if (px < 0 || py < 0 || px > S.map.width || py > S.map.height) return;
+    const [lat, lon] = fromPx(px, py), used = new Set(S.spots.map(s => plain(s.name).toUpperCase())), word = { flag: "", start: "START", finish: "FINISH", bend: "BEND" }[tool];
+    let n = 1; if (tool !== "flag" && !used.has(word)) n = ""; else while (used.has(word + n)) n++;
+    const id = "s" + [...crypto.getRandomValues(new Uint8Array(6))].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 11);
+    sel = id; change(() => S.spots.push({ id, name: word + n, code: "", kind: tool, status: tool === "flag" ? "planned" : "", lat, lon, note: "" })); panel(); reveal();
+  }
+});
+svg.addEventListener("pointercancel", () => { if (drag?.id && drag.moved) { [S.spots, S.courses] = JSON.parse(drag.before); draw(); } drag = null; });
+svg.addEventListener("wheel", e => {
+  e.preventDefault(); const [x, y] = at(e), k = Math.min(20, Math.max(.02, view.k * Math.exp(-e.deltaY * (e.deltaMode ? .05 : .0015))));
+  view.x = x - (x - view.x) * k / view.k; view.y = y - (y - view.y) * k / view.k; view.k = k; draw();
+}, { passive: false });
+
+/* ---------- buttons ---------- */
+document.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => { tool = b.dataset.tool; draw(); panel(); });
+$("fit").onclick = fit;
+$("undo").onclick = () => { if (!undo.length) return; const last = undo.pop(); takeBack(last); [stage, course] = last[2]; tidy(); edits++; settle(); draw(); panel(); save(); };
+addEventListener("keydown", e => {
+  if (deciding) { if (e.key === "Escape") deciding.end(null); return; }
+  if ($("app").hidden || $("box").open || $("menu").matches(":popover-open") || /INPUT|SELECT/.test(e.target.tagName)) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); $("undo").click(); }
+  if (e.key === "Delete") remove(); if (e.key === "Escape") { tool = "move"; draw(); panel(); }
+});
+async function send(what) {
+  if (!await idle()) return; try { const r = await call(url("/export", `&what=${what}&course=${encodeURIComponent(course || "")}` + (staged() ? `&stage=${encodeURIComponent(stage)}` : "")), {}); if (what !== "folder") tell(r.message + "\n\nThe files are in the export folder of this project."); } catch (e) { tell(e.message); }
+}
+$("files").onclick = e => { const c = current(); menu(e, ["Phones", ["File for phones", () => send("phone")], ["Combine phones", () => $("csvs").click()],
+  "Print", [c ? `Map of ${course}, for Corel` : "Map for Corel: choose a course first", c && (() => send("corel"))], [c ? `Answer key of ${course} (secret)` : "Answer key: choose a course first", c && (() => send("key"))],
+  [`All controls${stage ? " of " + stage : ""} (secret)`, () => send("all")], "Mapper", ["Flags to Mapper", () => send("mapper")], ["Flags from Mapper", () => $("omap").click()],
+  "Project", ["Replace the map", () => $("mapFiles").click()], ["Open the export folder", () => send("folder")]]); };
+$("more").onclick = e => { const use = x => () => { tool = x; draw(); panel(); }; menu(e, [["Bend: go around a lake or a fence", use("bend")], ["Who hangs what", use("assign")]]); };
+$("omap").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f || !await idle()) return; try { const r = await call(url("/from-mapper"), f, true); await load(true); tell(r.message); } catch (x) { tell(x.message); } };
+$("csvs").onchange = async e => {
+  const files = await Promise.all([...e.target.files].map(async f => ({ name: f.name, data: await base64(f) }))); e.target.value = ""; if (!files.length || !await idle()) return;
+  try {
+    const to = url("/combine"), answers = {}; let r;
+    while ((r = await call(to, { files, answers })).conflicts) {
+      for (const [i, c] of r.conflicts.entries()) {
+        const answer = await decide(c, `${i + 1}/${r.conflicts.length}`);
+        if (answer === null) return tell("Stopped. Nothing was changed.");
+        answers[c.id] = answer;
+      }
+    }
+    await load(true); tell(r.message);
+  } catch (x) { tell(x.message); }
+};
+$("mapFiles").onchange = async e => {
+  const files = await Promise.all([...e.target.files].map(async f => ({ name: f.name, data: await base64(f) }))); e.target.value = ""; if (!files.length || !await idle()) return;
+  try { const r = await call(url("/new-map"), { files }); await load(true); tell(r.message); } catch (x) { tell(x.message); }
+};
+$("join").onclick = async () => { const r = await connect(false); if (r) location.hash = encodeURIComponent(r.project); };
+$("back").onclick = async () => { if (await idle() || await ask("Your last change is NOT saved. Leave without it?", true, "Leave")) location.hash = ""; };
+addEventListener("beforeunload", e => { if (saving || failed && !blocked) e.preventDefault(); });
+addEventListener("resize", () => S && draw());
+
+/* ---------- start ---------- */
+function showMap() { const i = $("img"); i.setAttribute("href", url("/map.jpg", `&key=${KEY}&v=${S.map_id}`)); i.setAttribute("width", S.map.width); i.setAttribute("height", S.map.height); }
+async function load(keep) {
+  S = await call(url("/state")); undo = []; blocked = false; failed = ""; $("home").hidden = true; $("app").hidden = false; $("title").textContent = S.project; document.title = S.project + " - Lampion";
+  showMap();
+  if (!keep) { sel = null; tool = "move"; stage = stages()[0] ?? ""; course = inStage()[0]?.name || null; details = checking = asking = sharing = false; } settle(); panel(); keep ? draw() : fit(); status("Saved");
+  const old = S.spots.filter(s => plain(s.name) !== s.name), used = new Set(S.spots.map(s => s.name));
+  for (const s of old) { let n = plain(s.name), k = 2; while (used.has(n)) n = `${plain(s.name)}-${k++}`; used.add(s.name = n); }
+  if (old.length) { edits++; draw(); panel(); save(); }
+}
+async function home() {
+  $("app").hidden = true; $("home").hidden = false; S = null; document.title = "Lampion"; const all = await call("/projects");
+  $("projects").replaceChildren(...all.map(n => h("button", { textContent: n, onclick: () => location.hash = encodeURIComponent(n) })),
+    all.includes("example") ? null ?? "" : h("button", { textContent: "Try the example", onclick: async () => { try { location.hash = (await call("/example", {})).project; } catch (e) { tell(e.message); } } }));
+}
+$("new").onsubmit = async e => {
+  e.preventDefault(); const f = e.target, b = f.querySelector("button"); b.disabled = true;
+  try { const files = await Promise.all([...f.files.files].map(async x => ({ name: x.name, data: await base64(x) }))); location.hash = encodeURIComponent((await call("/new", { name: f.name.value, scale: f.scale.value, epsg: f.epsg.value, files })).project); f.reset(); } catch (x) { tell(x.message); }
+  b.disabled = false;
+};
+async function route() { project = decodeURIComponent(location.hash.slice(1)); try { project ? await load() : await home(); } catch (e) { await tell(e.message); if (project) location.hash = ""; } }
+addEventListener("hashchange", route); route();
+new EventSource(`/here?key=${KEY}`); // tells Lampion that this window is still open
+</script>
+</body>
+</html>
