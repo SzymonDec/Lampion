@@ -18,7 +18,7 @@ button:disabled { opacity:.45; cursor:default; }
 input, select { width:100%; padding:5px 7px; border:1px solid #b9c2bb; border-radius:6px; background:#fff; }
 input[type=checkbox] { width:auto; }
 [hidden] { display:none !important; }
-#app { display:grid; grid-template:auto 1fr / 1fr; height:100%; }
+#app { display:grid; grid-template:auto 1fr auto / 1fr; height:100%; }
 #bar { display:flex; gap:6px; align-items:center; padding:6px 12px; background:var(--card); border-bottom:1px solid var(--line); flex-wrap:wrap; }
 #bar .line { width:1px; height:22px; margin:0 6px; background:var(--line); } #bar .gap { flex:1; }
 #saved { color:var(--soft); min-width:70px; text-align:right; } #saved.bad { color:var(--pm); font-weight:600; }
@@ -27,7 +27,8 @@ input[type=checkbox] { width:auto; }
 #svg.adding { cursor:crosshair; } #svg.pan, #svg.pan * { cursor:grabbing; } #svg .flag, #svg .pick { cursor:pointer; }
 #decide { position:absolute; top:12px; left:50%; transform:translateX(-50%); display:grid; gap:6px; width:min(440px, 94%); padding:12px; background:var(--card); border-radius:10px; box-shadow:0 4px 20px #0005; overflow-wrap:anywhere; }
 [inert] { opacity:.5; }
-#hint { position:absolute; left:108px; top:12px; background:#1d2420e0; color:#fff; padding:6px 10px; border-radius:6px; pointer-events:none; max-width:40%; }
+#status { display:flex; gap:14px; padding:4px 12px; background:var(--card); border-top:1px solid var(--line); font-size:13px; white-space:nowrap; color:var(--soft); font-variant-numeric:tabular-nums; }
+#hint { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; color:var(--ink); } #hint.new { color:var(--go); font-weight:600; } #hint b + span { margin-right:14px; } #zoom { min-width:44px; text-align:right; } #where { min-width:160px; text-align:right; }
 .card { background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:0 2px 8px #0002; padding:10px 12px; overflow-wrap:anywhere; }
 #tools { position:absolute; left:12px; top:12px; display:grid; gap:2px; padding:5px; }
 #tools button { display:grid; justify-items:center; gap:1px; width:70px; padding:5px 2px; border-color:transparent; font-size:12px; }
@@ -86,7 +87,7 @@ pre { white-space:pre-wrap; font:inherit; margin:8px 0; max-height:50vh; overflo
     <span class="gap"></span><button id="notice" hidden></button><button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Y)">Redo</button><button id="fit">Whole map</button>
     <button id="files">Files &#9662;</button><button id="share" title="Plan together on several laptops">Share</button><span id="saved" role="status"></span>
   </div>
-  <div id="stage"><svg id="svg" aria-label="Map"><g id="pic"><image id="img"/></g><g id="over"></g></svg><div id="hint"></div>
+  <div id="stage"><svg id="svg" aria-label="Map"><g id="pic"><image id="img"/></g><g id="over"></g></svg>
     <div id="tools" class="card">
       <button data-tool="move" title="Select (E): click a flag to edit it, drag it to move it"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M6 3l11 8-5 1 3 6-2.500 1-3-6-3.500 4z"/></svg>Select</button>
       <button data-tool="flag" title="Flag (S): click the map to add flags"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="7"/><circle cx="11" cy="11" r=".7"/></svg>Flag</button>
@@ -100,6 +101,7 @@ pre { white-space:pre-wrap; font:inherit; margin:8px 0; max-height:50vh; overflo
       <div id="questions" class="card" hidden></div><div id="imported" class="card" hidden></div><div id="sharing" class="card" hidden></div><div id="people" class="card" hidden></div><div id="course" class="card" hidden></div>
     </div>
     <div id="decide" hidden></div></div>
+  <div id="status"><span id="hint" role="status"></span><span id="zoom" title="1x: about as large as on paper"></span><span id="where" title="Latitude and longitude under the mouse"></span></div>
   <datalist id="names"></datalist>
   <input type="file" id="omap" accept=".omap,.xmap" hidden><input type="file" id="csvs" multiple hidden><input type="file" id="mapFiles" accept=".png,.jpg,.jpeg,.pgw,.pngw,.jgw,.jpgw,.jpegw,.wld" multiple hidden>
 </div>
@@ -251,8 +253,16 @@ async function idle() {
 }
 
 /* ---------- drawing ---------- */
-const HINTS = { flag: "Click the map to add flags.", start: "Click the map to add a start.", finish: "Click the map to add a finish.", bend: "Click where a course must go around something, then add the bend to the course.",
-  course: "Click the start, the flags in order, and the finish. Click one again to take it off.", assign: "Choose a person on the right, then click their flags. Click a flag again to take it away." };
+// The tip in the status bar, as in Mapper: what to press, and what it does.
+const HINTS = { move: [["Click", "choose a flag"], ["Drag", "move it"], ["Middle button", "move the map"], ["Wheel", "zoom"]], flag: [["Click", "add a flag"], ["Esc", "stop"]],
+  start: [["Click", "add a start"], ["Esc", "stop"]], finish: [["Click", "add a finish"], ["Esc", "stop"]], bend: [["Click", "where a course must go around something, then add the bend to the course"], ["Esc", "stop"]],
+  course: [["Click", "the start, the flags in order, and the finish"], ["Click again", "take it off"], ["Esc", "stop"]], assign: [["Click", "give the flag to the person chosen on the right"], ["Click again", "take it away"], ["Esc", "stop"]] };
+function hints() {
+  if (noted) return [["", noted]]; if (deciding) return [["Click", "the right place"], ["Esc", "stop, change nothing"]];
+  if (tool === "course" && !current()) return [["", "Choose a course at the top first."]];
+  if (tool === "move" && !S.spots.length) return [["", "Start with Flag, then click the map."]]; if (tool === "move" && !S.courses.length) return [["", "Now add a course at the top."]];
+  return tool === "move" && sel ? [...HINTS.move.slice(0, 3), ["Del", "delete it"]] : HINTS[tool];
+}
 // Flags and lines look the same from "Whole map" inwards. Further out they shrink with the map, so they never cover it.
 function flagSize() {
   const r = $("stage").getBoundingClientRect(), whole = Math.min(Math.max(100, r.width - 420) / S.map.width, Math.max(100, r.height - 24) / S.map.height);
@@ -310,8 +320,9 @@ function draw() {
   });
   document.querySelectorAll("[data-tool]").forEach(b => b.classList.toggle("on", b.dataset.tool === tool)); $("more").classList.toggle("on", tool === "bend" || tool === "assign");
   $("svg").classList.toggle("adding", !["move", "course", "assign"].includes(tool));
-  $("hint").textContent = deciding ? "" : noted ? noted : tool === "course" && !c ? "Choose a course at the top first." : HINTS[tool] || (!S.spots.length ? "Start with Flag, then click the map." : !S.courses.length ? "Now add a course at the top." : "");
-  $("hint").hidden = !$("hint").textContent; $("undo").disabled = !undo.length; $("redo").disabled = !redo.length;
+  const tip = hints(); if ($("hint").dataset.tip !== `${tip}`) $("hint").replaceChildren(...tip.flatMap(([key, text]) => key ? [h("b", { textContent: key + ": " }), h("span", { textContent: text })] : [text])); $("hint").dataset.tip = tip; $("hint").className = noted ? "new" : "";
+  const size = view.k / (S.map.metres_per_pixel / S.scale * 1000 * 96 / 25.4); $("zoom").textContent = `${size < 10 ? size.toPrecision(2) : num(size)}x`;  // 96 dots per inch, as Mapper counts it
+  $("undo").disabled = !undo.length; $("redo").disabled = !redo.length;
 }
 let noting; function note(text) { noted = text; draw(); clearTimeout(noting); noting = setTimeout(() => { noted = ""; if (S) draw(); }, 2500); }
 // Where GPS was when the flag was hung, but only if that is on this map.
@@ -584,6 +595,7 @@ async function addCourse() {
 
 /* ---------- mouse ---------- */
 const svg = $("svg"); let drag = null;
+const onMap = (px, py) => px >= 0 && py >= 0 && px <= S.map.width && py <= S.map.height;
 const at = e => { const r = svg.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 svg.addEventListener("pointerdown", e => {
   if (drag || e.button > 1) return; if (document.activeElement) document.activeElement.blur();
@@ -592,6 +604,7 @@ svg.addEventListener("pointerdown", e => {
   drag = { id: tool === "move" && !deciding ? id : null, hit: id, pick: e.target.closest?.(".pick")?.dataset.pick, x, y, vx: view.x, vy: view.y, moved: false };
 });
 svg.addEventListener("pointermove", e => {
+  const [mx, my] = at(e), [px, py] = [(mx - view.x) / view.k, (my - view.y) / view.k]; $("where").textContent = onMap(px, py) ? fromPx(px, py).map(v => (+v).toFixed(5)).join(", ") : "";
   if (!drag) return; const [x, y] = at(e); if (!drag.moved && Math.hypot(x - drag.x, y - drag.y) < 5) return;
   if (drag.id) {
     const s = byId(drag.id); if (!drag.moved) { drag.before = picture(); drag.p = screen(s); sel = s.id; }
@@ -614,7 +627,7 @@ svg.addEventListener("pointerup", e => {
   } else if (tool === "move" || tool === "course" || d.hit) select(d.hit || null);
   else {
     const [px, py] = [(d.x - view.x) / view.k, (d.y - view.y) / view.k];
-    if (px < 0 || py < 0 || px > S.map.width || py > S.map.height) return;
+    if (!onMap(px, py)) return;
     const [lat, lon] = fromPx(px, py), used = new Set(S.spots.map(s => plain(s.name).toUpperCase())), word = { flag: "", start: "START", finish: "FINISH", bend: "BEND" }[tool];
     let n = 1; if (tool !== "flag" && !used.has(word)) n = ""; else while (used.has(word + n)) n++;
     const id = "s" + [...crypto.getRandomValues(new Uint8Array(6))].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 11);
@@ -637,7 +650,7 @@ svg.addEventListener("contextmenu", e => {
   e.preventDefault(); if (drag || deciding) return; const [x, y] = at(e), id = e.target.closest?.(".flag")?.dataset.id, [px, py] = [(x - view.x) / view.k, (y - view.y) / view.k];
   if (id) { sel = id; draw(); panel(); }
   menu(e, [["Select", use("move"), "E"], ["Flag", use("flag"), "S"], ["Start", use("start")], ["Finish", use("finish")], ["Course", use("course"), "P"], ...id ? [label(byId(id)), ["Delete", remove, "Del"]] : [], "Map",
-    ["Copy position", px < 0 || py < 0 || px > S.map.width || py > S.map.height ? null : async () => { const p = fromPx(px, py).join(", "); try { await navigator.clipboard.writeText(p); note(`Copied: ${p}`); } catch { tell(p); } }]]);
+    ["Copy position", !onMap(px, py) ? null : async () => { const p = fromPx(px, py).join(", "); try { await navigator.clipboard.writeText(p); note(`Copied: ${p}`); } catch { tell(p); } }]]);
 });
 
 /* ---------- buttons ---------- */
