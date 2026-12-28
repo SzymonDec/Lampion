@@ -126,6 +126,15 @@ are under the three dots, everything about files is under Files. Drag a flag in 
 course to change the order, or a course onto a stage to move it there. Lampion sorts stages by
 name and courses by category, because an order set by hand would not reach the other laptops.
 
+**On the laptop's map** purple, blue and red are only for the chosen course. With only a stage
+chosen, its flags are dark and the others pale. Flags keep their size from "Whole map" inwards.
+Further out they shrink with the map, so they don't cover it.
+
+**After an import** (Combine phones, or Flags from Mapper) a card shows every flag that was moved,
+from where to where, and every question with all its answers. A move can be put back and an answer
+changed. The card stays until someone clicks Done. It is in `last-import.json` in the project
+folder, and only on that laptop.
+
 Until a flag hangs, people call it by its number in brackets, such as (4). After that they see only its
 code. The answer key and "All controls" draw a flag at its place on the map, never where GPS
 measured it.

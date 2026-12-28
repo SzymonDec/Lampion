@@ -166,7 +166,7 @@ function settle() {  // after the event has changed: what was chosen may be gone
   if (!current()) course = null; if (!byId(sel)) sel = null;
   if (course) stage = split(course)[0]; else if (!stages().includes(stage)) stage = stages()[0] ?? "";
 }
-const rolesOf = (s, courses) => courses.flatMap(c => { const e = c.entries.find(e => e.id === s.id); return !e || !["PK", "PS", "PM"].includes(e.role) ? [] : `${courses === S.courses ? c.name : split(c.name)[1]} ${e.role === "PK" ? c.entries.filter(x => x.role === "PK").indexOf(e) + 1 : e.role}`; }).join(", ");
+const rolesOf = (s, courses) => courses.flatMap(c => { const e = c.entries.find(e => e.id === s.id); return !e || !["PK", "PS", "PM"].includes(e.role) ? [] : `${courses === S.courses ? c.name : split(c.name)[1]}: ${e.role === "PK" ? c.entries.filter(x => x.role === "PK").indexOf(e) + 1 : e.role}`; }).join(", ");
 
 /* ---------- saving ---------- */
 const picture = () => JSON.stringify([S.spots, S.courses]);
@@ -276,9 +276,9 @@ function draw() {
     const [cx, cy] = screen(s); o.append(g("circle", { class: "flag", "data-id": s.id, cx, cy, r: 12, fill: "transparent" }));
   }
   for (const s of S.spots) {
-    const [x, y] = screen(s), [role, no] = roles[s.id] || [], grey = !here.has(s.id) && (days || c && s.kind !== "start" && s.kind !== "finish");
+    const [x, y] = screen(s), [role, no] = roles[s.id] || [], out = !here.has(s.id) && (c || days);  // not on this course, or on no course of this stage
     const mine = tool === "assign" && who && (s.person || "").toLowerCase() === who.toLowerCase();
-    const color = tool === "assign" && s.kind === "flag" ? mine ? "#1f6b45" : s.person || s.hung_by ? "#5d6862" : "#d01818" : role === "PS" ? "#0062d6" : role === "PM" ? "#d01818" : grey ? "#5d6862" : "#b3009e";
+    const color = tool === "assign" && s.kind === "flag" ? mine ? "#1f6b45" : s.person || s.hung_by ? "#5d6862" : "#d01818" : role === "PS" ? "#0062d6" : role === "PM" ? "#d01818" : c ? out ? "#5d6862" : "#b3009e" : out ? "#94a098" : "#1d2420";  // purple is only for the chosen course
     if (s.id === sel && measured(s)) {  // where GPS was when it was hung
       const [hx, hy] = screen({ lat: s.hung_lat, lon: s.hung_lon });
       o.append(g("line", { x1: x, y1: y, x2: hx, y2: hy, stroke: "#1f6b45", "stroke-width": 1.5 * z }), g("circle", { cx: hx, cy: hy, r: 4 * z, fill: "#1f6b45" }));
