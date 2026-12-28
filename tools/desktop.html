@@ -43,6 +43,7 @@ input[type=checkbox] { width:auto; }
 #menu { margin:0; inset:auto; position:fixed; border:1px solid var(--line); border-radius:8px; padding:5px; box-shadow:0 6px 24px #0004; min-width:170px; }
 #menu button { display:block; width:100%; text-align:left; border-color:transparent; } #menu button:hover:enabled { background:var(--bg); } #menu .key { float:right; margin-left:24px; color:var(--soft); } #menu .soft { padding:7px 10px 1px; font-size:12px; }
 .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; } .chip { display:flex; align-items:center; gap:5px; border:1px solid var(--line); border-radius:6px; padding:2px 2px 2px 8px; font-weight:600; } .chip select { width:auto; border:0; }
+.chip.chosen { border:2px solid var(--pk); padding:5px 5px 5px 9px; margin-top:8px; font-size:16px; } .chosen span { color:var(--pk); flex:1; } .chosen select { border:1px solid var(--line); } .other { margin:10px 0 -4px; }
 h2 { font-size:15px; margin:18px 0 6px; } h2:first-child { margin-top:0; }
 .tabs { display:flex; gap:4px; flex-wrap:wrap; align-items:center; } #stages { margin-right:18px; } .tabs > .soft:not(:empty) { margin-right:4px; }
 .big { font-size:20px; font-weight:600; } .soft { color:var(--soft); }
@@ -527,15 +528,17 @@ function spotPanel() {
       change(() => s[key] = v); panel(); } }), field = (name, key, more) => h("label", { className: "field" }, h("span", { textContent: name }), input(key, more));
   box.append(h("div", { className: "row" }, h("b", { className: "big", textContent: label(s) }), h("div", { className: "grow" }, input("note", { placeholder: "Note, such as top of the knoll", ariaLabel: "Note" })),
     dots("this spot", () => [[details ? "Hide details" : s.kind === "flag" ? "Code, person and status" : "Change the name", () => { details = !details; panel(); }], ["Delete", remove]])));
-  const chips = inStage().map(c => {
+  const roleOn = c => {
     const e = c.entries.find(x => x.id === s.id), flag = s.kind === "flag";
-    return h("label", { className: "chip" }, split(c.name)[1], h("select", { className: e?.role || "", ariaLabel: `Role on ${c.name}`, onchange: x => { change(() => setRole(c, s.id, x.target.value)); panel(); } },
+    const near = e && (e.role === "PS" || e.role === "PM") ? c.entries.filter(x => x.role === "PK").map((x, i) => ({ id: x.id, no: i + 1, gap: metres(s, byId(x.id)) })).sort((a, b) => a.gap - b.gap) : null;  // only PKs of this course
+    return h("div", { className: c === chosen ? "chip chosen" : "chip" }, h("span", { textContent: split(c.name)[1] }), h("select", { className: e?.role || "", ariaLabel: `Role on ${c.name}`, onchange: x => { change(() => setRole(c, s.id, x.target.value)); panel(); } },
       ...(flag ? ["", "PK", "PS", "PM"] : ["", s.kind]).map(r => h("option", { value: r, textContent: r ? flag ? r : "yes" : "\u2013", selected: (e?.role || "") === r }))),
-      e && (e.role === "PS" || e.role === "PM") ? h("select", { ariaLabel: `PK near it on ${c.name}`, onchange: x => change(() => e.near = x.target.value) },
-        ...c.entries.filter(x => x.role === "PK").map(x => h("option", { value: x.id, textContent: "near " + label(byId(x.id)), selected: x.id === e.near }))) : "");
-  });
+      near ? h("select", { title: `The PK of ${split(c.name)[1]} that this decoy belongs to`, ariaLabel: `PK near it on ${c.name}`, onchange: x => { change(() => e.near = x.target.value); panel(); } },
+        ...near.map(x => h("option", { value: x.id, textContent: `${x.no}. ${label(byId(x.id))}, ${num(x.gap)} m`, selected: x.id === e.near }))) : "");
+  }, chosen = current(), rest = inStage().filter(c => c !== chosen);
   const others = S.courses.filter(c => split(c.name)[0] !== stage && c.entries.some(e => e.id === s.id)).map(c => c.name).join(", ");
-  box.append(h("div", { className: "chips" }, ...chips), others ? h("p", { className: "soft", textContent: `Also on ${others}. Moving it changes them too.` }) : "");
+  if (chosen) box.append(roleOn(chosen));
+  box.append(chosen && rest.length ? h("p", { className: "soft other", textContent: "Other courses" }) : "", h("div", { className: "chips" }, ...rest.map(roleOn)), others ? h("p", { className: "soft", textContent: `Also on ${others}. Moving it changes them too.` }) : "");
   const twin = s.code && S.spots.find(x => x !== s && (x.code || "").toUpperCase() === s.code.toUpperCase());
   if (twin) box.append(h("div", { className: "warn" }, `Another flag has the code ${s.code} too. `, h("button", { className: "small", textContent: "Show it", onclick: () => select(twin.id) })));
   if (s.hung_lat && s.hung_lon && !measured(s)) box.append(h("div", { className: "warn", textContent: "GPS was outside this map when this flag was hung, so the measured place is not shown." }));
