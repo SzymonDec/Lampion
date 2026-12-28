@@ -57,6 +57,17 @@ def settings(path):
     return {"scale": 10000, "epsg": L.EPSG, "courses": {}, **s}
 
 
+def event_id(path):
+    """The permanent id of the event. Phones and laptops use it to know that a file belongs to it."""
+    shared, conf = sync.load(path), settings(path)
+    if shared:
+        return shared["event"]
+    if not conf.get("event"):
+        conf["event"] = secrets.token_hex(8)
+        write_safely(path / "settings.json", json.dumps(conf, indent=1, ensure_ascii=False))
+    return conf["event"]
+
+
 def write_safely(path, text):
     new = path.with_name(path.name + ".new")
     new.write_text(text, encoding="utf-8")
@@ -332,7 +343,7 @@ def share(path, sent):
     folder = top / path.name
     if folder.exists():
         raise Problem(f"There is already something called {path.name} in that folder. If it is this event, use Join on the first page.")
-    conf, event = settings(path), secrets.token_hex(8)
+    conf, event = settings(path), event_id(path)  # phones may know this id already
     for f in (folder / "changes", folder / "maps"):
         f.mkdir(parents=True)
     write_safely(folder / sync.EVENT, json.dumps(dict(lampion_event=sync.FORMAT, id=event, name=path.name, scale=conf["scale"], epsg=conf["epsg"]), ensure_ascii=False))
@@ -419,7 +430,7 @@ def export(path, what, course, stage=None):
                       epsg=conf["epsg"], answer_key=False, no_numbers=False, circle=5)
     elif what == "phone":
         file = out / f"{path.name}-for-phones.json"
-        run(L.to_phone, map=image, flags=spots, output=file, epsg=conf["epsg"], pixels=4000, name=path.name)
+        run(L.to_phone, map=image, flags=spots, output=file, epsg=conf["epsg"], pixels=4000, name=path.name, event=event_id(path))
         said = f"Send this file to every phone: {file.name}\n\nIt has the map and the flags. On the phone, tap the file and choose Lampion."
     else:
         raise Problem("Unknown export.")
@@ -433,7 +444,7 @@ def combine(path, sent):
             (Path(t) / str(i)).mkdir()  # two files may have the same name
             files.append(Path(t) / str(i) / re.sub(r"[^\w .\-()]+", "_", Path(f["name"]).name))
             files[-1].write_bytes(base64.b64decode(f["data"]))
-        said, args = run(L.combine, spots=path / "spots.csv", phones=files, answers=sent.get("answers", {}), conflicts=[])
+        said, args = run(L.combine, spots=path / "spots.csv", phones=files, answers=sent.get("answers", {}), conflicts=[], event=event_id(path))
     return dict(conflicts=args.conflicts) if args.conflicts else dict(message=said)
 
 

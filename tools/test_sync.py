@@ -352,6 +352,35 @@ class Files(unittest.TestCase):
         self.assertEqual((m["lampion_map"], m["name"]), (1, self.path.name))
         self.assertEqual(m["spots"], (self.path / "spots.csv").read_text(encoding="utf-8-sig"))
 
+    def test_an_event_has_one_id_on_every_laptop_and_phone(self):
+        ids = []
+        for laptop in ("ala", "bob"):
+            self.on(laptop)
+            desktop.export(self.path, "phone", "")
+            ids.append(json.loads((self.path / "export" / f"{self.path.name}-for-phones.json").read_text(encoding="utf-8"))["event"])
+        self.assertEqual(ids[0], ids[1])
+
+    def test_an_event_keeps_its_id_when_it_is_shared_later(self):
+        desktop.ROOT = self.top / "ola"
+        desktop.example()
+        path = desktop.ROOT / "example"
+        before = desktop.event_id(path)
+        s = desktop.state(path)
+        desktop.save(path, dict(version=s["version"], spots=s["spots"], courses=s["courses"]))
+        (self.top / "cloud2").mkdir()
+        desktop.share(path, dict(name="Ola", folder=str(self.top / "cloud2")))
+        self.assertEqual(desktop.event_id(path), before)
+
+    def test_a_list_with_only_new_flags_belongs_to_its_event(self):
+        self.on("ala")
+        def send(event):
+            text = f"id,name,code,kind,status,lat,lon,event_id\nsabcdefabcde,New-1,XY,flag,hung,52.1005,19.6020,{event}\n"
+            return desktop.combine(self.path, dict(files=[dict(name="a.csv", data=base64.b64encode(text.encode()).decode())]))
+        with self.assertRaisesRegex(desktop.Problem, "another event"):
+            send("somethingelse")
+        self.assertIn("new flag", send(desktop.event_id(self.path))["message"])
+        self.assertNotIn("event_id", (self.path / "spots.csv").read_text(encoding="utf-8-sig"))
+
     def test_a_corrected_map_reaches_the_others(self):
         self.on("ala")
         image = desktop.map_file(self.path)

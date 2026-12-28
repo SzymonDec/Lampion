@@ -637,6 +637,8 @@ def pack_map(path, epsg=EPSG, longest=4000):
 def to_phone(a):
     m = pack_map(a.map, a.epsg, a.pixels)
     m["name"] = getattr(a, "name", None) or m["name"]  # the phone shows it as the name of the event
+    if getattr(a, "event", None):  # a name can change, the id never does
+        m["event"] = a.event
     if getattr(a, "flags", None):  # the list travels in the same file, so nobody forgets it or mixes two events
         m["spots"] = Path(a.flags).read_text(encoding="utf-8-sig")
     Path(a.output).write_text(json.dumps(m), encoding="utf-8")
@@ -646,7 +648,7 @@ def to_phone(a):
 HANG = ("code", "status", "hung_lat", "hung_lon", "accuracy", "hung_at", "hung_by")
 MOVED = ("moved_lat", "moved_lon")  # where someone put the flag on the phone's map, only in lists from phones
 TAKEN = "taken_back"  # when the hangings were that someone took back with "Not hung", only in lists from phones
-SENT = ("sent_by", "sent_at", "sent_from")  # who sent a list, when, and from which phone: WhatsApp changes the name of the file
+SENT = ("sent_by", "sent_at", "sent_from", "event_id")  # who sent a list, when, from which phone and of which event: WhatsApp changes the name of the file
 SAME_FLAG = 25  # metres: a new flag this close to one that is not hung is suspicious
 
 
@@ -696,7 +698,7 @@ def combine(a):
         lost = []
         cols, rows = read_spots(p, quiet=True, no_place=lost)
         columns += [c for c in cols if c not in columns and c not in (*MOVED, TAKEN, *SENT)]
-        by, at, phone = ((rows or lost or [{}])[0].get(c, "") for c in SENT)
+        by, at, phone = ((rows or lost or [{}])[0].get(c, "") for c in SENT[:3])
         lists.append((at, phone or i, by or Path(p).stem, rows, lost))
     names, phones = {}, []
     for at, phone, by, rows, lost in sorted(lists, key=lambda x: x[0]):  # the newest list of a phone comes last
@@ -729,6 +731,8 @@ def combine(a):
             records[s["id"]] = [("your list", s)]
     people = {n.casefold(): n for s in spots for n in (s.get("hung_by"), s.get("person")) if n}
     for phone, rows in phones:
+        if rows and rows[0].get("event_id") and rows[0]["event_id"] == getattr(a, "event", None):
+            continue  # it says itself that it is ours, for example with only new flags
         if spots and rows and not any(s["id"] in by_id for s in rows):
             sys.exit(f"{phone} has no flag in common with your list, so it belongs to another event. Nothing was changed.")
     added, fresh = 0, []
