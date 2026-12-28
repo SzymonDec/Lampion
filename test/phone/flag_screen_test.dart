@@ -276,6 +276,92 @@ void main() {
     expect((store.saved.first.code, store.saved.first.hungLat), ('AC', 52.2));
   });
 
+  testWidgets('takes only letters and digits as a code', (tester) async {
+    await open(tester);
+    await hang(tester, 'ż-1 ab/cdef');
+    expect(store.saved.first.code, 'Ż1ABCD');
+    await tap(tester, 'Correct the code');
+    await tester.enterText(find.byType(TextField), 'a,b');
+    await tap(tester, 'Save code');
+    expect(store.saved.first.code, 'AB');
+  });
+
+  testWidgets('never cuts a longer code that was there before', (tester) async {
+    store.saved = [spot(1).hang(code: 'ABC-DEFGH', at: DateTime(2027))];
+    await open(tester, 'ABC-DEFGH');
+    await tap(tester, 'Correct the code');
+    // The user deletes one letter, and then types a wrong one.
+    for (final text in ['ABC-DEFG', 'ABC-DEFGX']) {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pump();
+      expect(find.text('ABC-DEFG'), findsOneWidget);
+    }
+    await tap(tester, 'Save code');
+    expect(store.saved.first.code, 'ABC-DEFG');
+  });
+
+  testWidgets('keeps a corrected code that is not saved yet', (tester) async {
+    await open(tester);
+    await hang(tester, 'AB');
+    await tap(tester, 'Correct the code');
+    await tester.enterText(find.byType(TextField), 'AC');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(store.saved.first.code, 'AB');
+
+    await tap(tester, 'AB');
+    expect(find.text('AC'), findsOneWidget);
+    await tap(tester, 'Save code');
+    expect(store.saved.first.code, 'AC');
+    expect(store.drafts, isEmpty);
+  });
+
+  testWidgets('forgets a corrected code after "Cancel"', (tester) async {
+    await open(tester);
+    await hang(tester, 'AB');
+    await tap(tester, 'Correct the code');
+    await tester.enterText(find.byType(TextField), 'AC');
+    await tap(tester, 'Cancel');
+    await tap(tester, 'Back');
+    await tap(tester, 'AB');
+    expect(find.text('Correct the code'), findsOneWidget);
+    expect(store.drafts, isEmpty);
+  });
+
+  testWidgets('does not offer the draft of another code', (tester) async {
+    // This was typed before the flag was hung with "New flag".
+    store
+      ..saved = [spot(1).hang(code: 'AB', at: DateTime(2027))]
+      ..drafts['s1'] = {'code': 'XY'};
+    await open(tester, 'AB');
+    expect(find.text('Correct the code'), findsOneWidget);
+  });
+
+  testWidgets('never says "NOT saved" about a flag that is saved', (
+    tester,
+  ) async {
+    await open(tester);
+    store.breaksAfterSave = true;
+    await tester.enterText(find.byType(TextField), 'AB');
+    await tap(tester, 'I hung it');
+    expect(store.saved.first.code, 'AB');
+    expect(find.text('NOT saved'), findsNothing);
+    expect(find.textContaining('Saved, hung at'), findsOneWidget);
+  });
+
+  testWidgets('never says "NOT saved" about a photo that is saved', (
+    tester,
+  ) async {
+    camera.next = onePixel;
+    await open(tester);
+    await hang(tester, 'AB');
+    store.breaksAfterSave = true;
+    await tap(tester, 'Take photo');
+    expect(store.photos.keys, ['s1']);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(Image), findsOneWidget);
+  });
+
   testWidgets('takes back a flag only after a question', (tester) async {
     camera.next = onePixel;
     await open(tester);
@@ -318,5 +404,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Your photo of (2) is saved.'), findsOneWidget);
     expect(store.photos.keys, ['s2']);
+  });
+
+  testWidgets('says that this photo is saved, even if its flag is not shown', (
+    tester,
+  ) async {
+    store.started = 'sgone';
+    camera.lost = onePixel;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MapScreen(store: store, gps: gps, camera: camera),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(store.photos.keys, ['sgone']);
+    expect(find.text('Photo saved'), findsOneWidget);
   });
 }

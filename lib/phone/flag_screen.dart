@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'buttons.dart';
 import 'camera.dart';
+import 'code_formatter.dart';
 import 'dialogs.dart';
 import '../core/event_map.dart';
 import 'gps.dart';
@@ -146,22 +147,21 @@ class _FlagScreenState extends State<FlagScreen> {
 
   // ---------- Saving ----------
 
-  /// Runs [action] after the saves before it, and then shows what is really
-  /// in the database. False if it could not be saved.
-  Future<bool> _save(Future<void> Function() action) {
+  /// Runs [action] after the saves before it, and then shows the flag that it
+  /// saved. False if it could not be saved.
+  Future<bool> _save(Future<Spot> Function() action) {
     final result = _lastSave.then((_) => _saveNow(action));
     _lastSave = result;
     return result;
   }
 
-  Future<bool> _saveNow(Future<void> Function() action) async {
+  Future<bool> _saveNow(Future<Spot> Function() action) async {
     try {
-      await action();
-      final spots = await widget.store.load();
+      final saved = await action();
       if (!mounted) return true;
       setState(() {
         final hadPosition = _flag.hungLat != null;
-        _flag = spots.firstWhere((s) => s.id == _flag.id);
+        _flag = saved;
         // "Measure again" waited for the first position. Now improve it.
         if (_improving && !hadPosition && _flag.hungLat != null) {
           _improveFor(improveTime);
@@ -203,7 +203,11 @@ class _FlagScreenState extends State<FlagScreen> {
 
     if (_correcting) {
       final saved = await _save(
-        () => widget.store.update(_flag.id, (s) => s.withCode(code)),
+        () => widget.store.update(
+          _flag.id,
+          (s) => s.withCode(code),
+          removeDraft: _flag.id,
+        ),
       );
       if (saved && mounted) setState(() => _correcting = false);
       return;
@@ -236,13 +240,19 @@ class _FlagScreenState extends State<FlagScreen> {
     );
   }
 
-  /// The code that was typed before the app closed, if it was never saved.
+  /// The code of the flag that hangs, or null if it doesn't hang yet.
+  String? get _hungCode => _flag.status == Status.planned ? null : _flag.code;
+
+  /// The code that was typed the last time, if it was never saved. A draft
+  /// that corrects another code than the flag has now is too old.
   Future<void> _loadDraft() async {
-    if (_flag.status != Status.planned) return;
     try {
       final draft = await widget.store.loadDraft(_flag.id);
       final code = draft?['code'];
-      if (code is String && mounted && _code.text.isEmpty) _code.text = code;
+      if (code is! String || draft?['corrects'] != _hungCode) return;
+      if (!mounted || _code.text.isNotEmpty) return;
+      _code.text = code;
+      if (_hungCode != null) setState(() => _correcting = true);
     } catch (e) {
       debugPrint('Could not read the draft: $e');
     }
@@ -250,16 +260,23 @@ class _FlagScreenState extends State<FlagScreen> {
 
   /// Keeps the code while the user is typing it, in case the app closes.
   Future<void> _saveDraft(String code) async {
-    if (_correcting || _savingCode) return;
+    if (_savingCode) return;
     try {
       await widget.store.saveDraft(
         _flag.id,
-        code.isEmpty ? null : {'code': code},
+        code.isEmpty || code == _hungCode
+            ? null
+            : {'code': code, 'corrects': ?_hungCode},
       );
     } catch (e) {
       // "Hung" will tell the user if the database really doesn't work.
       debugPrint('Could not keep the draft: $e');
     }
+  }
+
+  void _stopCorrecting() {
+    _saveDraft('');
+    setState(() => _correcting = false);
   }
 
   Future<void> _backToPlan() async {
@@ -317,7 +334,7 @@ class _FlagScreenState extends State<FlagScreen> {
         return;
       }
       await widget.store.savePhoto(_flag.id, photo);
-      await _loadPhoto();
+      if (mounted) setState(() => _photo = photo);
     } catch (e) {
       if (mounted) {
         await showMessage(context, Texts.thisPhotoNotSaved, Texts.tryAgain(e));
@@ -409,6 +426,7 @@ class _FlagScreenState extends State<FlagScreen> {
       autocorrect: false,
       enableSuggestions: false,
       textCapitalization: TextCapitalization.characters,
+      inputFormatters: [CodeFormatter()],
       textAlign: TextAlign.center,
       style: const TextStyle(fontSize: 40, fontWeight: FontWeight.bold),
       decoration: const InputDecoration(
@@ -425,10 +443,7 @@ class _FlagScreenState extends State<FlagScreen> {
     ),
     const SizedBox(height: 16),
     if (_correcting)
-      _smallButton(
-        text: Texts.cancel,
-        onPressed: () => setState(() => _correcting = false),
-      )
+      _smallButton(text: Texts.cancel, onPressed: _stopCorrecting)
     else
       ..._gpsParts(),
   ];

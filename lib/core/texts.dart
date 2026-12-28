@@ -135,6 +135,9 @@ abstract final class Texts {
       'they are lost forever.';
   static const deleteForever = 'Delete forever';
   static const notDeleted = 'NOT deleted';
+  static const eventsNotRead = 'Your events could not be read';
+  static const notOpened = 'The event was NOT opened';
+  static const notStarted = 'The new event was NOT started';
 
   // The map
   static String hung(int hung, int all) => 'Hung: $hung of $all';
@@ -242,6 +245,7 @@ abstract final class Texts {
   static const takeNewPhoto = 'Take a new photo';
   static const thisPhotoNotSaved = 'The photo is NOT saved';
   static const photoSaved = 'Photo saved';
-  static String photoSavedText(String name) => 'Your photo of $name is saved.';
+  static String photoSavedText(String? name) =>
+      name == null ? 'Your photo is saved.' : 'Your photo of $name is saved.';
   static const photoNotSaved = 'A photo was NOT saved';
 }

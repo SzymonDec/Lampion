@@ -65,7 +65,11 @@ class FlagRow extends StatelessWidget {
     const normal = TextStyle(fontSize: 18);
     final hung = flag.status != Status.planned;
     return InkWell(
-      onTap: onTap,
+      // The first tap may have opened or closed a screen. A second one, just
+      // after it, must not do that again.
+      onTap: () {
+        if (ModalRoute.of(context)?.isCurrent ?? true) onTap();
+      },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(

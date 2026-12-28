@@ -242,15 +242,16 @@ class SpotStore {
   /// come in between. What the spot was before goes to the history, and with
   /// [removePhoto] its photo too. Nothing is really erased.
   ///
-  /// [removeDraft] is the draft that this change finishes.
-  Future<void> update(
+  /// [removeDraft] is the draft that this change finishes. Gives back the spot
+  /// as it is saved now.
+  Future<Spot> update(
     String id,
     Spot Function(Spot spot) change, {
     bool removePhoto = false,
     String? removeDraft,
   }) async {
     final db = await _database;
-    await db.transaction((action) async {
+    return db.transaction((action) async {
       final rows = await action.query(
         'spots',
         where: 'id = ?',
@@ -264,6 +265,7 @@ class SpotStore {
       }
       if (removePhoto) await _movePhotoToHistory(action, id);
       if (removeDraft != null) await _deleteDraft(action, removeDraft);
+      return after;
     });
   }
 

@@ -202,17 +202,26 @@ class _MapScreenState extends State<MapScreen> {
   /// Android may close Lampion while the camera is open. The photo is then
   /// waiting for us at the next start.
   Future<void> _saveLostPhoto() async {
+    final String? id;
     try {
-      final id = await widget.store.startedPhoto();
-      if (id == null) return;
+      id = await widget.store.startedPhoto();
+    } catch (e) {
+      // The screen says already that nothing can be read. A photo may still be
+      // waiting at the next start.
+      debugPrint('Could not look for a lost photo: $e');
+      return;
+    }
+    if (id == null) return;
+    try {
       final photo = await widget.camera.lostPhoto();
       if (photo == null) {
         await widget.store.cancelPhoto();
         return;
       }
       await widget.store.savePhoto(id, photo);
-      final name = _spots.value.firstWhere((s) => s.id == id).label;
-      await _showMessage(Texts.photoSaved, Texts.photoSavedText(name));
+      // The flag may be in another event, or be unreadable.
+      final flag = _spots.value.where((s) => s.id == id).firstOrNull;
+      await _showMessage(Texts.photoSaved, Texts.photoSavedText(flag?.label));
     } catch (e) {
       debugPrint('Could not save the lost photo: $e');
       await _showMessage(Texts.photoNotSaved, Texts.tryAgain(e));
@@ -471,7 +480,12 @@ class _MapScreenState extends State<MapScreen> {
           ? await widget.sender.share(name, file)
           : await widget.sender.save(name, file);
       if (!sent) return;
-      await widget.store.markSent(writeSpots(spots));
+      try {
+        await widget.store.markSent(writeSpots(spots));
+      } catch (e) {
+        // The list was sent. It only says "not sent yet" for longer.
+        debugPrint('Could not remember that the list was sent: $e');
+      }
       await _loadSpots();
       if (mounted) {
         _showShortly(choice.share ? Texts.checkSent : Texts.savedAs(name));
@@ -677,6 +691,9 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   Future<void> _onTapOnMap(List<Spot> flags) async {
+    // The second tap of a double tap in the list, which is just closing.
+    final above = ModalRoute.of(context)?.secondaryAnimation;
+    if (above?.isAnimating ?? false) return;
     setState(() => _chosenId = null);
     if (flags.isEmpty) return;
     final flag = flags.length == 1 ? flags.single : await _askWhich(flags);
