@@ -1,7 +1,16 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// The key that proves an update comes from us. It is not in git. Without it, for example
+// on GitHub, the app is signed with a test key and can't update the real one.
+val signing = rootProject.file("../private/signing")
+val key = Properties().apply {
+    signing.resolve("key.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
 android {
@@ -29,11 +38,20 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (!key.isEmpty) {
+            create("lampion") {
+                storeFile = signing.resolve("lampion.jks")
+                storePassword = key.getProperty("password")
+                keyAlias = "lampion"
+                keyPassword = key.getProperty("password")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Signed with this computer's debug key for now. A build from another computer
-            // can't update an installed app. Use a key of our own before a real release.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("lampion") ?: signingConfigs.getByName("debug")
         }
     }
 }
