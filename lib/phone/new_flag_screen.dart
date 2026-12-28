@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'buttons.dart';
+import 'code_formatter.dart';
 import 'dialogs.dart';
 import 'gps.dart';
 import 'map_view.dart';
@@ -367,10 +367,7 @@ class _NewFlagScreenState extends State<NewFlagScreen> {
     autocorrect: false,
     enableSuggestions: false,
     textCapitalization: TextCapitalization.characters,
-    inputFormatters: [
-      FilteringTextInputFormatter.allow(RegExp(r'[\p{L}\p{N}]', unicode: true)),
-      LengthLimitingTextInputFormatter(6),
-    ],
+    inputFormatters: [CodeFormatter()],
     style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
     decoration: const InputDecoration(
       labelText: Texts.shortCode,

@@ -60,7 +60,7 @@ SpotsFile readSpots(List<int> bytes) {
 
   for (final row in rows.skip(1)) {
     Never fail(String problem) => throw SpotsFileException(
-      Texts.mistakeInList('Line ${row.line}: $problem'),
+      Texts.mistakeInList(Texts.inLine(row.line, problem)),
     );
 
     // Match each cell with the name of its column.
@@ -70,7 +70,7 @@ SpotsFile readSpots(List<int> bytes) {
       if (column.isNotEmpty) {
         values[column] = cell;
       } else if (cell.isNotEmpty) {
-        fail("'$cell' is in a column that has no name.");
+        fail(Texts.columnWithoutName(cell));
       }
     }
     String text(String column) => values[column] ?? '';
@@ -79,27 +79,27 @@ SpotsFile readSpots(List<int> bytes) {
       if (text(column).isEmpty) return null;
       final value = double.tryParse(text(column).replaceAll(',', '.'));
       if (value == null || !value.isFinite) {
-        fail("$column is '${text(column)}', which is not a number.");
+        fail(Texts.notANumber(column, text(column)));
       }
       return value;
     }
 
     sentBy = text('sent_by');
     final name = text('name');
-    if (name.isEmpty) fail('the spot has no name.');
-    if (!names.add(name.toUpperCase())) fail('the name $name is used twice.');
+    if (name.isEmpty) fail(Texts.spotWithoutName);
+    if (!names.add(name.toUpperCase())) fail(Texts.nameTwice(name));
 
     final lat = number('lat');
     final lon = number('lon');
-    if (lat == null || lon == null) fail('lat or lon is missing.');
+    if (lat == null || lon == null) fail(Texts.noLatOrLon);
     if (lat <= 48.9 || lat >= 55 || lon <= 14 || lon >= 24.3) {
-      fail('this position is outside Poland. Are lat and lon swapped?');
+      fail(Texts.outsidePoland);
     }
 
     final movedLat = number('moved_lat');
     final movedLon = number('moved_lon');
     if ((movedLat == null) != (movedLon == null)) {
-      fail('only one of moved_lat and moved_lon is filled in.');
+      fail(Texts.halfMoved);
     }
 
     final kindText = text('kind').toLowerCase();
@@ -107,7 +107,7 @@ SpotsFile readSpots(List<int> bytes) {
         ? Kind.flag
         : Kind.values.asNameMap()[kindText];
     if (kind == null) {
-      fail("unknown kind '$kindText'. Use flag, start, finish or bend.");
+      fail(Texts.unknownKind(kindText));
     }
 
     final statusText = text('status').toLowerCase();
@@ -115,7 +115,7 @@ SpotsFile readSpots(List<int> bytes) {
         ? Status.planned
         : Status.values.asNameMap()[statusText];
     if (status == null) {
-      fail("unknown status '$statusText'. Use planned, hung or collected.");
+      fail(Texts.unknownStatus(statusText));
     }
 
     var id = text('id');
@@ -123,7 +123,7 @@ SpotsFile readSpots(List<int> bytes) {
       id = newId();
       newIds++;
     }
-    if (!ids.add(id)) fail('the id $id is used twice.');
+    if (!ids.add(id)) fail(Texts.idTwice(id));
 
     spots.add(
       Spot(
@@ -213,9 +213,7 @@ void _checkColumns(List<String> columns) {
   final seen = <String>{};
   for (final c in columns) {
     if (c.isNotEmpty && !seen.add(c)) {
-      throw SpotsFileException(
-        Texts.mistakeInList('There are two columns called $c.'),
-      );
+      throw SpotsFileException(Texts.mistakeInList(Texts.columnTwice(c)));
     }
   }
 }
@@ -280,7 +278,7 @@ List<CsvRow> splitRows(String text) {
   }
   if (inQuotes) {
     throw SpotsFileException(
-      Texts.mistakeInList('Line $rowLine: a quote (") is never closed.'),
+      Texts.mistakeInList(Texts.inLine(rowLine, Texts.quoteNotClosed)),
     );
   }
   endRow();

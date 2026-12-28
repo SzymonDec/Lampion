@@ -68,9 +68,12 @@ class _MapScreenState extends State<MapScreen> {
   final _spots = ValueNotifier<List<Spot>>([]);
   SavedMap? _map;
 
-  /// True if nothing has changed since the list was sent.
-  bool _isSent = true;
+  /// The event that is open now, or null if nothing is in it yet.
+  SavedEvent? _event;
   bool _hasOthers = false;
+
+  /// The events whose unreadable flags the user knows about.
+  final _told = <int>{};
 
   bool _loading = true;
   bool _listFailed = false;
@@ -124,6 +127,7 @@ class _MapScreenState extends State<MapScreen> {
     setState(() => _loading = false);
     unawaited(_watchMe(ask: true));
     await _saveLostPhoto();
+    await _tellUnreadable();
     await _openArrived();
     await _goOnWithNewFlag();
   }
@@ -136,12 +140,38 @@ class _MapScreenState extends State<MapScreen> {
       if (!mounted) return;
       setState(() {
         _spots.value = spots;
-        _isSent = events.every((e) => !e.isOpen || e.isSent);
+        _event = events.where((e) => e.isOpen).firstOrNull;
         _hasOthers = events.any((e) => !e.isOpen);
       });
     } catch (e) {
       debugPrint('Could not read the saved list: $e');
       if (mounted) setState(() => _listFailed = true);
+    }
+  }
+
+  /// Says once for each event that some of its flags can't be shown.
+  Future<void> _tellUnreadable() async {
+    final event = _event;
+    if (!mounted || event == null || event.unreadable == 0) return;
+    if (!_told.add(event.id)) return;
+    final send = await askUser(
+      context,
+      title: Texts.cantShow(event.unreadable),
+      text: Texts.cantShowText,
+      yes: Texts.sendSaved,
+      no: Texts.later,
+    );
+    if (send) await _sendSaved();
+  }
+
+  /// Sends the whole database, for when Lampion can't read it any more.
+  Future<void> _sendSaved() async {
+    try {
+      final files = await widget.store.files();
+      final sent = await widget.sender.shareFiles(files);
+      if (sent && mounted) _showShortly(Texts.checkSent);
+    } catch (e) {
+      await _showMessage(Texts.notSent, Texts.tryAgain(e));
     }
   }
 
@@ -172,17 +202,26 @@ class _MapScreenState extends State<MapScreen> {
   /// Android may close Lampion while the camera is open. The photo is then
   /// waiting for us at the next start.
   Future<void> _saveLostPhoto() async {
+    final String? id;
     try {
-      final id = await widget.store.startedPhoto();
-      if (id == null) return;
+      id = await widget.store.startedPhoto();
+    } catch (e) {
+      // The screen says already that nothing can be read. A photo may still be
+      // waiting at the next start.
+      debugPrint('Could not look for a lost photo: $e');
+      return;
+    }
+    if (id == null) return;
+    try {
       final photo = await widget.camera.lostPhoto();
       if (photo == null) {
         await widget.store.cancelPhoto();
         return;
       }
       await widget.store.savePhoto(id, photo);
-      final name = _spots.value.firstWhere((s) => s.id == id).label;
-      await _showMessage(Texts.photoSaved, Texts.photoSavedText(name));
+      // The flag may be in another event, or be unreadable.
+      final flag = _spots.value.where((s) => s.id == id).firstOrNull;
+      await _showMessage(Texts.photoSaved, Texts.photoSavedText(flag?.label));
     } catch (e) {
       debugPrint('Could not save the lost photo: $e');
       await _showMessage(Texts.photoNotSaved, Texts.tryAgain(e));
@@ -293,6 +332,7 @@ class _MapScreenState extends State<MapScreen> {
     if (messages.isEmpty && loaded.isNotEmpty && mounted) {
       _showShortly(Texts.loaded(_eventName));
     }
+    await _tellUnreadable();
     await _openArrived();
   }
 
@@ -413,6 +453,7 @@ class _MapScreenState extends State<MapScreen> {
     await _loadEvent();
     if (mounted) await _watchMe(ask: false);
     if (wanted != null) await _openFiles(widget.pickFiles, wanted);
+    await _tellUnreadable();
   }
 
   Future<void> _send() async {
@@ -439,7 +480,12 @@ class _MapScreenState extends State<MapScreen> {
           ? await widget.sender.share(name, file)
           : await widget.sender.save(name, file);
       if (!sent) return;
-      await widget.store.markSent(writeSpots(spots));
+      try {
+        await widget.store.markSent(writeSpots(spots));
+      } catch (e) {
+        // The list was sent. It only says "not sent yet" for longer.
+        debugPrint('Could not remember that the list was sent: $e');
+      }
       await _loadSpots();
       if (mounted) {
         _showShortly(choice.share ? Texts.checkSent : Texts.savedAs(name));
@@ -645,6 +691,9 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   Future<void> _onTapOnMap(List<Spot> flags) async {
+    // The second tap of a double tap in the list, which is just closing.
+    final above = ModalRoute.of(context)?.secondaryAnimation;
+    if (above?.isAnimating ?? false) return;
     setState(() => _chosenId = null);
     if (flags.isEmpty) return;
     final flag = flags.length == 1 ? flags.single : await _askWhich(flags);
@@ -719,8 +768,11 @@ class _MapScreenState extends State<MapScreen> {
         child: _loading
             ? const Center(child: CircularProgressIndicator())
             : _listFailed
-            // No buttons here: there may be a list that we can't see.
-            ? const _Explanation(Texts.listNotRead)
+            // Nothing to load here: there may be a list that we can't see.
+            ? _Explanation(
+                Texts.listNotRead,
+                button: BigButton(text: Texts.sendSaved, onPressed: _sendSaved),
+              )
             : Column(
                 children: [
                   if (_opening && !_asking) const LinearProgressIndicator(),
@@ -823,7 +875,11 @@ class _MapScreenState extends State<MapScreen> {
   /// One line above the map: what GPS knows, or what the user can do.
   Widget _aboutMe() {
     if (_flags.isEmpty) return const _NextStep(Texts.loadFlagsNow);
-    if (!_isSent && _flags.every((f) => f.status != Status.planned)) {
+    final event = _event;
+    if (event != null &&
+        !event.isSent &&
+        event.unreadable == 0 &&
+        _flags.every((f) => f.status != Status.planned)) {
       return const _NextStep(Texts.allHung);
     }
     final problem = _me.problem;
@@ -895,10 +951,11 @@ class _NextStep extends StatelessWidget {
 }
 
 class _Explanation extends StatelessWidget {
-  const _Explanation(this.text, {this.title});
+  const _Explanation(this.text, {this.title, this.button});
 
   final String text;
   final String? title;
+  final Widget? button;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -914,6 +971,7 @@ class _Explanation extends StatelessWidget {
               style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
             ),
           Text(text, style: const TextStyle(fontSize: 22)),
+          ?button,
         ],
       ),
     ),

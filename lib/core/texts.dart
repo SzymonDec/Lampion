@@ -1,8 +1,7 @@
 import 'spot.dart';
 
 /// The texts that the user sees, in one place, so that the app can be
-/// translated later. Only the details about a mistake in a list are still in
-/// spots_csv.dart.
+/// translated later.
 abstract final class Texts {
   // Opening files
   static const loadMap = 'Load map';
@@ -35,6 +34,25 @@ abstract final class Texts {
   static const noFlagsInFile = 'There are no flags in this file.';
   static String mistakeInList(String mistake) =>
       'The list has a mistake. Show this to the person who sent it:\n\n$mistake';
+  static String inLine(int line, String mistake) => 'Line $line: $mistake';
+  static String columnWithoutName(String cell) =>
+      "'$cell' is in a column that has no name.";
+  static String notANumber(String column, String cell) =>
+      "$column is '$cell', which is not a number.";
+  static const spotWithoutName = 'the spot has no name.';
+  static String nameTwice(String name) => 'the name $name is used twice.';
+  static String idTwice(String id) => 'the id $id is used twice.';
+  static const noLatOrLon = 'lat or lon is missing.';
+  static const outsidePoland =
+      'this position is outside Poland. Are lat and lon swapped?';
+  static const halfMoved = 'only one of moved_lat and moved_lon is filled in.';
+  static String unknownKind(String kind) =>
+      "unknown kind '$kind'. Use flag, start, finish or bend.";
+  static String unknownStatus(String status) =>
+      "unknown status '$status'. Use planned, hung or collected.";
+  static String columnTwice(String column) =>
+      'There are two columns called $column.';
+  static const quoteNotClosed = 'a quote (") is never closed.';
   static String tryAgain(Object error) =>
       'Try again. If it happens again, restart the phone. If that does not '
       'help, show this to the organiser:\n\n$error';
@@ -87,8 +105,15 @@ abstract final class Texts {
 
   // Reading what is saved
   static const listNotRead =
-      'The saved list could not be read. Nothing was deleted. '
-      'Close the app and open it again.';
+      'The saved list could not be read. Nothing was deleted.\n\n'
+      'Close the app and open it again. If that does not help, tap '
+      '"$sendSaved" and send it to the organiser.';
+  static const sendSaved = 'Send what is saved';
+  static String cantShow(int flags) =>
+      flags == 1 ? '1 flag can\'t be shown' : '$flags flags can\'t be shown';
+  static const cantShowText =
+      'Nothing was deleted. Tap "$sendSaved" and send it to the organiser.';
+  static const later = 'Later';
   static const mapNotRead =
       'The saved map could not be read. Your flags are safe. '
       'Tap "$loadMap" and choose the map again.';
@@ -111,6 +136,7 @@ abstract final class Texts {
 
   // Events
   static const events = 'Your events';
+  static String version(String number) => 'Lampion $number';
   static const newEvent = 'New event';
   static const startNewEvent = 'Start a new event';
   static String loadFor(String event) => 'Load a file for "$event":';
@@ -128,6 +154,9 @@ abstract final class Texts {
       'they are lost forever.';
   static const deleteForever = 'Delete forever';
   static const notDeleted = 'NOT deleted';
+  static const eventsNotRead = 'Your events could not be read';
+  static const notOpened = 'The event was NOT opened';
+  static const notStarted = 'The new event was NOT started';
 
   // The map
   static String hung(int hung, int all) => 'Hung: $hung of $all';
@@ -235,7 +264,8 @@ abstract final class Texts {
   static const takeNewPhoto = 'Take a new photo';
   static const thisPhotoNotSaved = 'The photo is NOT saved';
   static const photoSaved = 'Photo saved';
-  static String photoSavedText(String name) => 'Your photo of $name is saved.';
+  static String photoSavedText(String? name) =>
+      name == null ? 'Your photo is saved.' : 'Your photo of $name is saved.';
   static const photoNotSaved = 'A photo was NOT saved';
 
   // Mistakes in courses.csv

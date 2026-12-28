@@ -11,6 +11,7 @@ import 'package:lampion/phone/map_view.dart';
 import 'package:lampion/core/spot.dart';
 import 'package:lampion/phone/spot_store.dart';
 import 'package:lampion/core/spots_csv.dart';
+import 'package:lampion/core/version.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fakes.dart';
@@ -365,6 +366,55 @@ void main() {
       expect(find.text('Loaded: example-map'), findsOneWidget);
     });
 
+    testWidgets('says when an event could not be opened or started', (
+      tester,
+    ) async {
+      store.others.add((spots: readSpots(farAway).spots, map: null));
+      await showExample(tester);
+      await openEvents(tester);
+      store.saveFails = true;
+      for (final button in ['Event without a map', 'Start a new event']) {
+        await tap(tester, button);
+        expect(find.textContaining('phone is full'), findsOneWidget);
+        await tap(tester, 'OK');
+        expect(find.text('Your events'), findsOneWidget);
+      }
+      // It works again.
+      store.saveFails = false;
+      await tap(tester, 'Event without a map');
+      expect(find.text('Hung: 0 of 1'), findsOneWidget);
+    });
+
+    testWidgets('shows the version of Lampion below the events', (
+      tester,
+    ) async {
+      await showExample(tester);
+      await openEvents(tester);
+      final line = find.text('Lampion $version');
+      expect(
+        tester.getTopLeft(line).dy,
+        greaterThan(tester.getTopLeft(find.text('example-map')).dy),
+      );
+    });
+
+    testWidgets('says when the events can\'t be read', (tester) async {
+      await showExample(tester);
+      store.loadFails = true;
+      await openEvents(tester);
+      expect(find.textContaining('broken'), findsOneWidget);
+    });
+
+    testWidgets('a quick double tap opens an event only once', (tester) async {
+      store.others.add((spots: readSpots(farAway).spots, map: null));
+      await showExample(tester);
+      await openEvents(tester);
+      final row = tester.getCenter(find.text('Event without a map'));
+      await tester.tapAt(row);
+      await tester.tapAt(row);
+      await tester.pumpAndSettle();
+      expect(find.text('Hung: 0 of 1'), findsOneWidget);
+    });
+
     testWidgets('deleting asks twice if the list was not sent', (tester) async {
       await showExample(tester);
       await openEvents(tester);
@@ -461,6 +511,19 @@ void main() {
       expect(store.saved.single.id, savedFlag.id);
     });
 
+    testWidgets('never says "NOT sent" about a list that was sent', (
+      tester,
+    ) async {
+      await showExample(tester);
+      await tap(tester, 'Send');
+      await typeName(tester, 'Kuba');
+      sender.onSent = () => store.saveFails = true;
+      await sendNow(tester);
+      expect(sender.shared, hasLength(1));
+      expect(find.text('The list was NOT sent'), findsNothing);
+      expect(find.textContaining('was the file really sent'), findsOneWidget);
+    });
+
     testWidgets('is not sent if I go back from the share menu', (tester) async {
       sender.finishes = false;
       await showExample(tester);
@@ -479,7 +542,26 @@ void main() {
       store.loadFails = true;
       await showScreen(tester);
       expect(find.textContaining('could not be read'), findsOneWidget);
-      expect(find.byType(FilledButton), findsNothing);
+      expect(find.byType(FilledButton), findsOneWidget);
+      await tap(tester, 'Send what is saved');
+      expect(sender.shared, ['lampion.db']);
+      expect(find.textContaining('was the file really sent'), findsOneWidget);
+    });
+
+    testWidgets('says once how many flags are unreadable, and shows the rest', (
+      tester,
+    ) async {
+      store.unreadable = 2;
+      await showExample(tester);
+      expect(find.text("2 flags can't be shown"), findsOneWidget);
+      await tap(tester, 'Send what is saved');
+      expect(sender.shared, ['lampion.db']);
+      expect(find.byType(FlagMark), findsNWidgets(7));
+
+      await openEvents(tester);
+      expect(find.textContaining("2 flags can't be shown"), findsOneWidget);
+      await tap(tester, 'example-map');
+      expect(find.byType(AlertDialog), findsNothing);
     });
 
     testWidgets('keeps the flags usable if the map is unreadable', (
@@ -628,6 +710,43 @@ void main() {
       await tester.pumpAndSettle();
       expect((placeOf(tester, 'S3') - middle(tester)).distance, lessThan(1));
       expect(tester.widget<FlagMark>(mark(idOf('S3'))).chosen, isTrue);
+    });
+
+    for (final gap in [0, 20, 100, 200]) {
+      testWidgets('do one thing after a double tap in the list, $gap ms', (
+        tester,
+      ) async {
+        await showExample(tester);
+        await tap(tester, 'List');
+        final row = tester.getCenter(find.text('(3)'));
+        await tester.tapAt(row);
+        if (gap > 0) {
+          await tester.pump();
+          await tester.pump(Duration(milliseconds: gap));
+        }
+        await tester.tapAt(row);
+        await tester.pumpAndSettle();
+        expect(find.byType(MapView), findsOneWidget);
+        expect(tester.widget<FlagMark>(mark(idOf('S3'))).chosen, isTrue);
+      });
+    }
+
+    testWidgets('open one page after a quick double tap in the list', (
+      tester,
+    ) async {
+      store.saved = [savedFlag];
+      await showScreen(tester);
+      await tap(tester, 'List');
+      final row = tester.getCenter(find.text('(9)'));
+      await tester.tapAt(row);
+      await tester.pump();
+      await tester.tapAt(row);
+      await tester.pumpAndSettle();
+      expect(find.text('Code on the flag'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Code on the flag'), findsNothing);
+      expect(find.text('Hung: 0 of 1'), findsOneWidget);
     });
 
     testWidgets('start and finish can be found, but not hung', (tester) async {

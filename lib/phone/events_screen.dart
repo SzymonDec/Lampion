@@ -5,6 +5,7 @@ import 'dialogs.dart';
 import 'list_screen.dart';
 import 'spot_store.dart';
 import '../core/texts.dart';
+import '../core/version.dart';
 
 /// What a file has in it. One file can have both.
 enum FileKind { map, flags }
@@ -34,13 +35,32 @@ class _EventsScreenState extends State<EventsScreen> {
   }
 
   Future<void> _load() async {
-    final events = await widget.store.events();
-    if (mounted) setState(() => _events = events);
+    try {
+      final events = await widget.store.events();
+      if (mounted) setState(() => _events = events);
+    } catch (e) {
+      await _showProblem(Texts.eventsNotRead, e);
+    }
+  }
+
+  Future<void> _showProblem(String title, Object error) async {
+    if (mounted) await showMessage(context, title, Texts.tryAgain(error));
+  }
+
+  /// Back to the map. After a double tap this screen is closed already, and
+  /// then the map must not close too.
+  void _close([FileKind? load]) {
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    Navigator.pop(context, load);
   }
 
   Future<void> _open(SavedEvent event) async {
-    await widget.store.openEvent(event.id);
-    if (mounted) Navigator.pop(context);
+    try {
+      await widget.store.openEvent(event.id);
+      _close();
+    } catch (e) {
+      await _showProblem(Texts.notOpened, e);
+    }
   }
 
   Future<void> _delete(SavedEvent event) async {
@@ -68,16 +88,18 @@ class _EventsScreenState extends State<EventsScreen> {
     try {
       await widget.store.deleteEvent(event.id);
     } catch (e) {
-      if (mounted) {
-        await showMessage(context, Texts.notDeleted, Texts.tryAgain(e));
-      }
+      await _showProblem(Texts.notDeleted, e);
     }
     await _load();
   }
 
   Future<void> _newEvent() async {
-    await widget.store.newEvent();
-    if (mounted) Navigator.pop(context);
+    try {
+      await widget.store.newEvent();
+      _close();
+    } catch (e) {
+      await _showProblem(Texts.notStarted, e);
+    }
   }
 
   @override
@@ -90,9 +112,18 @@ class _EventsScreenState extends State<EventsScreen> {
     ),
     body: SafeArea(
       child: ListView.separated(
-        itemCount: _events.length,
+        itemCount: _events.length + 1,
         separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (_, i) {
+          if (i == _events.length) {
+            return Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                Texts.version(version),
+                style: const TextStyle(fontSize: 16),
+              ),
+            );
+          }
           final event = _events[i];
           return ListTile(
             onTap: () => _open(event),
@@ -104,6 +135,7 @@ class _EventsScreenState extends State<EventsScreen> {
             subtitle: Text(
               [
                 hungText(flagsOf(event.spots)),
+                if (event.unreadable > 0) Texts.cantShow(event.unreadable),
                 if (event.isOpen) Texts.open,
                 if (!event.isSent) Texts.changesNotSent,
               ].join('\n'),
@@ -141,7 +173,7 @@ class _EventsScreenState extends State<EventsScreen> {
                 (Texts.loadMap, FileKind.map),
                 (Texts.loadFlags, FileKind.flags),
               ])
-                WideButton(text, () => Navigator.pop(context, kind)),
+                WideButton(text, () => _close(kind)),
             ],
           ),
           if (open != null)

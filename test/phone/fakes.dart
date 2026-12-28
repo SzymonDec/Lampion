@@ -25,6 +25,12 @@ class FakeStore implements SpotStore {
   bool loadFails = false;
   bool saveFails = false;
 
+  /// The next change is saved, but then nothing can be read any more.
+  bool breaksAfterSave = false;
+
+  /// How many saved flags of the open event can't be read.
+  int unreadable = 0;
+
   void _save() {
     if (saveFails) throw Exception('phone is full');
   }
@@ -54,19 +60,22 @@ class FakeStore implements SpotStore {
 
   @override
   Future<List<SavedEvent>> events() async => [
-    if (saved.isNotEmpty || map != null)
+    if (loadFails) throw Exception('broken'),
+    if (saved.isNotEmpty || map != null || unreadable > 0)
       (
         id: 0,
         name: map?.map.name ?? '',
         spots: saved,
+        unreadable: unreadable,
         isOpen: true,
-        isSent: sent == utf8.decode(writeSpots(saved)),
+        isSent: unreadable == 0 && sent == utf8.decode(writeSpots(saved)),
       ),
     for (final (i, event) in others.indexed)
       (
         id: i + 1,
         name: event.map?.map.name ?? '',
         spots: event.spots,
+        unreadable: 0,
         isOpen: false,
         isSent: true,
       ),
@@ -74,6 +83,9 @@ class FakeStore implements SpotStore {
 
   @override
   Future<void> openEvent(int id) async {
+    // A real database needs a moment. A second tap may come before it is done.
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    _save();
     if (id == 0) return;
     final event = others.removeAt(id - 1);
     if (saved.isNotEmpty) others.add((spots: saved, map: map));
@@ -83,6 +95,7 @@ class FakeStore implements SpotStore {
 
   @override
   Future<void> newEvent() async {
+    _save();
     if (saved.isNotEmpty || map != null) others.add((spots: saved, map: map));
     saved = [];
     map = null;
@@ -100,10 +113,13 @@ class FakeStore implements SpotStore {
   }
 
   @override
-  Future<void> markSent(Uint8List file) async => sent = utf8.decode(file);
+  Future<void> markSent(Uint8List file) async {
+    _save();
+    sent = utf8.decode(file);
+  }
 
   @override
-  Future<void> update(
+  Future<Spot> update(
     String id,
     Spot Function(Spot spot) change, {
     bool removePhoto = false,
@@ -113,6 +129,8 @@ class FakeStore implements SpotStore {
     saved = [for (final s in saved) s.id == id ? change(s) : s];
     if (removePhoto) photos.remove(id);
     drafts.remove(removeDraft);
+    if (breaksAfterSave) loadFails = true;
+    return saved.firstWhere((s) => s.id == id);
   }
 
   @override
@@ -149,20 +167,23 @@ class FakeStore implements SpotStore {
   }
 
   @override
-  Future<Uint8List?> loadPhoto(String id) async => photos[id];
+  Future<Uint8List?> loadPhoto(String id) async =>
+      loadFails ? throw Exception('broken') : photos[id];
 
   @override
   Future<void> savePhoto(String id, Uint8List jpeg) async {
     _save();
     photos[id] = jpeg;
     started = null;
+    if (breaksAfterSave) loadFails = true;
   }
 
   @override
   Future<void> startPhoto(String id) async => started = id;
 
   @override
-  Future<String?> startedPhoto() async => started;
+  Future<String?> startedPhoto() async =>
+      loadFails ? throw Exception('broken') : started;
 
   @override
   Future<void> cancelPhoto() async => started = null;
@@ -177,6 +198,9 @@ class FakeStore implements SpotStore {
     map = (map: newMap, picture: File('${newMap.name}.jpg'));
     mapFails = false;
   }
+
+  @override
+  Future<List<File>> files() async => [File('lampion.db')];
 
   @override
   Future<void> close() async {}
@@ -249,15 +273,25 @@ class FakeSender implements Sender {
   final List<String> saved = [];
   Uint8List? file;
 
+  /// Something that happens while the other app is open.
+  void Function()? onSent;
+
   Future<bool> _send(List<String> names, String name, Uint8List bytes) async {
     if (!finishes) return false;
     names.add(name);
     file = bytes;
+    onSent?.call();
     return true;
   }
 
   @override
   Future<bool> share(String name, Uint8List file) => _send(shared, name, file);
+
+  @override
+  Future<bool> shareFiles(List<File> files) async {
+    shared.addAll(files.map((f) => f.path));
+    return finishes;
+  }
 
   @override
   Future<bool> save(String name, Uint8List file) => _send(saved, name, file);
