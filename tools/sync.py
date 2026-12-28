@@ -185,6 +185,41 @@ def explain(part, rivals, spots):
     return dict(part=part, spot=rest[0] if kind == "spot" else None, what=what, answers=answers)
 
 
+# ---------- phones ----------
+
+def phone_log(rows, event):
+    """The log that a phone sent inside its list: (log, name, sent at, lines). None if the
+    list has no log, or is not of this event: then L.combine() has to compare the lists.
+
+    Every row carries some of the lines, because Excel cuts off a very long cell."""
+    first = rows[0] if rows else {}
+    if not event or first.get("event_id") != event or not re.fullmatch("[0-9a-f]{12}", first.get("sent_from", "")):
+        return None
+    try:
+        lines = sorted((c for r in rows for c in json.loads(r.get("changes") or "[]")), key=lambda c: c["n"])
+        # The same text on every laptop, whoever combines this list.
+        lines = [dict(n=c["n"], at=str(c["at"]), by=str(c["by"]), seen={str(o): int(n) for o, n in c["seen"].items()}, set=dict(c["set"])) for c in lines]
+        good = [c["n"] for c in lines] == list(range(1, len(lines) + 1)) and all(p.startswith("spot/") for c in lines for p in c["set"])
+    except (ValueError, KeyError, TypeError, AttributeError):
+        good = False
+    if not good:
+        raise ValueError(f"The list from {first.get('sent_by') or 'a phone'} is damaged. Nothing was changed. Ask for it again.")
+    return first["sent_from"], first.get("sent_by", ""), first.get("sent_at", ""), lines
+
+
+def add_phone(path, conf, log, lines):
+    """Put the log of a phone next to those of the laptops. Gives the lines that are new here."""
+    f = path / "changes" / f"{log}.jsonl"
+    old = read_lines(f.read_bytes()) if f.exists() else []
+    if any(a != b for a, b in zip(old, lines)):
+        raise ValueError("This list doesn't fit the older one from the same phone. Nothing was changed.")
+    if len(lines) > len(old):
+        swap_in(f, b"".join(json.dumps(c, ensure_ascii=False).encode() + b"\n" for c in lines))
+    if log not in conf.setdefault("phones", []):
+        conf["phones"].append(log)
+    return lines[len(old):]
+
+
 # ---------- files of a project ----------
 
 def new_log():
@@ -246,16 +281,20 @@ def exchange(path, conf):
 
     This may be slow, and it changes nothing in the project except the file of a new map.
     """
+    if not conf["folder"]:  # nobody else plans this event
+        return {}, None
     shared = Path(conf["folder"])
     if read_event(shared)["id"] != conf["event"]:
         raise ValueError("The shared folder belongs to another event. Nothing was sent.")
     here, there, arrived = path / "changes", shared / "changes", {}
-    for log in conf["mine"]:
+    for log in conf["mine"] + conf.get("phones", []):  # every laptop writes the same for a phone
         ours, theirs = here / f"{log}.jsonl", there / f"{log}.jsonl"
         if not ours.exists() or theirs.exists() and theirs.stat().st_size == ours.stat().st_size:
             continue
         data, old = ours.read_bytes(), theirs.read_bytes() if theirs.exists() else b""
-        if data.startswith(old):
+        if data.startswith(old) and log not in conf["mine"]:
+            swap_in(theirs, data)  # another laptop may write the same phone at this moment
+        elif data.startswith(old):
             with open(theirs, "ab") as f:
                 f.write(data[len(old):])
         else:

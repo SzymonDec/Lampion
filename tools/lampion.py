@@ -639,6 +639,7 @@ def to_phone(a):
     m["name"] = getattr(a, "name", None) or m["name"]  # the phone shows it as the name of the event
     if getattr(a, "event", None):  # a name can change, the id never does
         m["event"] = a.event
+        m["seen"] = getattr(a, "seen", {})  # which changes are in this list, so nobody has to guess later
     if getattr(a, "flags", None):  # the list travels in the same file, so nobody forgets it or mixes two events
         m["spots"] = Path(a.flags).read_text(encoding="utf-8-sig")
     Path(a.output).write_text(json.dumps(m), encoding="utf-8")
@@ -648,7 +649,7 @@ def to_phone(a):
 HANG = ("code", "status", "hung_lat", "hung_lon", "accuracy", "hung_at", "hung_by")
 MOVED = ("moved_lat", "moved_lon")  # where someone put the flag on the phone's map, only in lists from phones
 TAKEN = "taken_back"  # when the hangings were that someone took back with "Not hung", only in lists from phones
-SENT = ("sent_by", "sent_at", "sent_from", "event_id")  # who sent a list, when, from which phone and of which event: WhatsApp changes the name of the file
+SENT = ("sent_by", "sent_at", "sent_from", "event_id", "changes")  # who sent a list, when, from which phone, of which event, and its log for sync.py
 SAME_FLAG = 25  # metres: a new flag this close to one that is not hung is suspicious
 
 
@@ -840,6 +841,14 @@ def combine(a):
     save_spots(a.spots, columns, spots)
     if moves:
         print("\n".join(moves) + "\nIf a map with these flags is already printed, check them on it.")
+    print(f"{len(updated)} updated, {added} new.")
+    look_over(spots, fresh)
+
+
+def look_over(spots, fresh):
+    """What a person should check after combining. fresh: new flags, each with the phone it came from."""
+    def done(s):
+        return s.get("status", "").lower() in ("hung", "collected")
     codes = {}
     for s in spots:
         if s.get("code"):
@@ -852,7 +861,7 @@ def combine(a):
         if close and min(close)[0] <= SAME_FLAG:
             print(f"Check: the new flag {shown(s)} from {phone} hangs {min(close)[0]:.0f} m from {min(close)[1]}, which is not marked as hung. Is it the same flag?")
     missing = [shown(s) for s in spots if s["kind"] == "flag" and not done(s)]
-    print(f"{len(updated)} updated, {added} new. " + (f"NOT hung yet: {', '.join(missing)}" if missing else "Every flag is hung."))
+    print(f"NOT hung yet: {', '.join(missing)}" if missing else "Every flag is hung.")
 
 
 def main():

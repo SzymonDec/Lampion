@@ -422,13 +422,13 @@ function sharingPanel() {
   const x = S.shared, q = x?.questions || [];
   $("notice").hidden = !x || !(q.length || syncError || away); $("notice").textContent = q.length ? `${q.length} to decide` : "Not connected"; $("notice").className = q.length ? "main" : "";
   $("notice").onclick = () => { if (q.length) asking = !asking; else sharing = !sharing; sharingPanel(); };
-  $("share").textContent = x ? "Shared" : "Share"; $("share").className = sharing ? "on" : ""; $("share").onclick = () => { sharing = !sharing; sharingPanel(); };
+  $("share").textContent = x?.folder ? "Shared" : "Share"; $("share").className = sharing ? "on" : ""; $("share").onclick = () => { sharing = !sharing; sharingPanel(); };
   $("questions").hidden = !q.length || !asking; $("sharing").hidden = !sharing;
   $("questions").replaceChildren(...q.length ? [h("h2", { textContent: "To decide" }), h("p", { className: "soft", textContent: "Two people changed the same thing without knowing about each other. Which one is right?" })] : [],
     ...q.map(c => h("div", { className: "warn" }, h("b", { textContent: c.what }), c.spot ? h("button", { className: "small", style: "float:right", textContent: "Show", onclick: () => { select(c.spot); lookAt([byId(c.spot), ...c.answers.filter(a => a.lat)]); } }) : null,
       ...c.answers.map(a => h("div", { className: "row" }, h("span", { className: "grow", textContent: `${a.by}, ${when(a.at)}: ${a.text}` }),
         h("button", { className: "small", textContent: "Use this", onclick: async () => { if (!await idle()) return; try { adopt(await call(url("/choose"), { part: c.part, answer: a.id })); panel(); } catch (e) { tell(e.message); } } }))))));
-  if (!x) { $("sharing").replaceChildren(h("p", { className: "soft", textContent: "Your friends can plan this event on their own laptops, at the same time." }), h("button", { textContent: "Share this event", onclick: async () => { if (!await idle()) return; if (await connect(true)) await load(true); } })); return; }
+  if (!x?.folder) { $("sharing").replaceChildren(h("p", { className: "soft", textContent: "Your friends can plan this event on their own laptops, at the same time." }), h("button", { textContent: "Share this event", onclick: async () => { if (!await idle()) return; if (await connect(true)) await load(true); } })); return; }
   $("sharing").replaceChildren(h("div", { className: syncError || away ? "warn" : "soft", textContent: syncError || (away ? "The shared folder is not here now. Go on working: your changes are sent when it is back." : `Shared in ${x.folder}. Changes arrive as fast as that folder is.`) }),
     h("div", { className: "list" }, ...Object.entries(x.people).map(([n, t]) => h("div", { className: "row" }, h("span", { className: "grow", textContent: n + (n === x.me ? " (you)" : "") }), h("span", { className: "soft", textContent: `last change ${when(t)}` })))));
 }

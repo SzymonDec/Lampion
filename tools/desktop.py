@@ -230,7 +230,7 @@ def map_now(path):
 
 def write_down(path, shared, changed, seen):
     if changed:
-        n = sync.write(path, shared, me()["name"], changed, seen)
+        n = sync.write(path, shared, me()["name"] or "This laptop", changed, seen)
         shared["applied"][shared["mine"][-1]] = n
         sync.store(path, shared)
 
@@ -286,7 +286,7 @@ def about_sharing(path):
     for lines in logs.values():
         for c in lines[-1:]:
             last[c["by"]] = max(last.get(c["by"], ""), c["at"])
-    return dict(applied=shared["applied"], me=me()["name"], folder=shared["folder"], mine=shared["mine"], people=last, who=event["who"], questions=event["questions"])
+    return dict(applied=shared["applied"], me=me()["name"] or "This laptop", folder=shared["folder"], mine=shared["mine"], people=last, who=event["who"], questions=event["questions"])
 
 
 def sync_now(path, applied, map_id):
@@ -333,8 +333,18 @@ def start_sharing(path, project, folder, event):
     (path / "changes").mkdir(exist_ok=True)
 
 
+def with_log(path):
+    """From now on every change is written down, so that the changes from phones fit in."""
+    if not sync.load(path):
+        start_sharing(path, path.name, "", event_id(path))
+    shared = sync.load(path)
+    notice_changes(path, shared)
+    return shared
+
+
 def share(path, sent):
-    if sync.load(path):
+    old = sync.load(path)
+    if old and old["folder"]:
         raise Problem("This project is shared already.")
     me(sent["name"])
     top = Path(sent["folder"].strip().strip('"'))
@@ -347,7 +357,10 @@ def share(path, sent):
     for f in (folder / "changes", folder / "maps"):
         f.mkdir(parents=True)
     write_safely(folder / sync.EVENT, json.dumps(dict(lampion_event=sync.FORMAT, id=event, name=path.name, scale=conf["scale"], epsg=conf["epsg"]), ensure_ascii=False))
-    start_sharing(path, path.name, folder, event)
+    if old:  # it has a log already, because of the phones
+        sync.store(path, {**old, "folder": str(folder)})
+    else:
+        start_sharing(path, path.name, folder, event)
     return {}
 
 
@@ -429,8 +442,8 @@ def export(path, what, course, stage=None):
                       output=out / f"ALL-CONTROLS-{re.sub(r'[^\w]+', '-', stage) + '-' if stage else ''}SECRET.svg", scale=conf["scale"],
                       epsg=conf["epsg"], answer_key=False, no_numbers=False, circle=5)
     elif what == "phone":
-        file = out / f"{path.name}-for-phones.json"
-        run(L.to_phone, map=image, flags=spots, output=file, epsg=conf["epsg"], pixels=4000, name=path.name, event=event_id(path))
+        shared, file = with_log(path), out / f"{path.name}-for-phones.json"
+        run(L.to_phone, map=image, flags=spots, output=file, epsg=conf["epsg"], pixels=4000, name=path.name, event=event_id(path), seen=shared["applied"])
         said = f"Send this file to every phone: {file.name}\n\nIt has the map and the flags. On the phone, tap the file and choose Lampion."
     else:
         raise Problem("Unknown export.")
@@ -444,8 +457,79 @@ def combine(path, sent):
             (Path(t) / str(i)).mkdir()  # two files may have the same name
             files.append(Path(t) / str(i) / re.sub(r"[^\w .\-()]+", "_", Path(f["name"]).name))
             files[-1].write_bytes(base64.b64decode(f["data"]))
+        logs, old = [], []
+        for f in files:
+            lost = []
+            _, rows = quietly(L.read_spots, f, quiet=True, no_place=lost)
+            try:
+                log = sync.phone_log([*rows, *lost], event_id(path))
+            except ValueError as e:
+                raise Problem(str(e)) from None
+            logs.append((*log, rows)) if log else old.append(f)
+        if not old:
+            return dict(message=add_phones(path, logs))
+        files = old
         said, args = run(L.combine, spots=path / "spots.csv", phones=files, answers=sent.get("answers", {}), conflicts=[], event=event_id(path))
-    return dict(conflicts=args.conflicts) if args.conflicts else dict(message=said)
+    if args.conflicts:
+        return dict(conflicts=args.conflicts)
+    return dict(message="\n\n".join([said] + ([add_phones(path, logs)] if logs else [])))
+
+
+def add_phones(path, logs):
+    """Lists that say what was changed on a phone, and what the phone knew at that moment. The
+    phone is then like one more laptop: sync.py puts everything together, and asks if two
+    people did different things."""
+    check_free(path)
+    shared = with_log(path)
+    before = {s["id"]: s for s in read_all(path)[2]}
+    with tempfile.TemporaryDirectory() as t:  # try it first, so a bad list never gets in
+        shutil.copytree(path / "changes", Path(t) / "changes")
+        try:
+            for log, _, _, lines, _ in logs:
+                sync.add_phone(Path(t), dict(shared), log, lines)
+            tried = sync.read_logs(Path(t))
+            columns = [k for s in sync.play(tried, sync.ready(tried))["spots"] for k in s]
+            quietly(L.save_spots, Path(t) / "spots.csv", list(dict.fromkeys(columns)), sync.play(tried, sync.ready(tried))["spots"])
+            quietly(L.read_spots, Path(t) / "spots.csv", quiet=True)
+        except ValueError as e:
+            raise Problem(str(e)) from None
+    news = []
+    for log, name, at, lines, rows in sorted(logs, key=lambda x: len(x[3])):
+        news.append((name or "A phone", at, log, sync.add_phone(path, shared, log, lines), rows))
+    sync.store(path, shared)
+    update_files(path, shared)
+    now = {s["id"]: s for s in read_all(path)[2]}
+    said, fresh = [], []
+    for name, at, log, lines, rows in news:
+        parts = {p: v for c in lines for p, v in c["set"].items()}
+        def those(what, test=lambda v: True):
+            keys = dict.fromkeys(p.split("/")[1] for p, v in parts.items() if p.partition("/")[2].partition("/")[2] == what and test(v))
+            return [now.get(k) or before[k] for k in keys if k in now or k in before]
+        new = [s for s in those("", bool) if s["id"] not in before and s["id"] in now]
+        fresh += [(name, s) for s in new]
+        known = {s["id"] for s in new}
+        def line(text, spots):
+            if any(s["id"] not in known for s in spots):
+                said.append(f"  {text}: " + ", ".join(L.shown(s) for s in spots if s["id"] not in known))
+        said.append(f"{name}" + (f", sent {at[:16].replace('T', ' ')}" if at else "") + (":" if lines else ": nothing new."))
+        line("Hung", those("+hung", lambda v: v[1] in ("hung", "collected")))
+        line("Not hung after all", those("+hung", lambda v: v[1] not in ("hung", "collected")))
+        line("Moved on the map", those("+place"))
+        line("Note", those("note"))
+        if new:
+            said.append("  New: " + ", ".join(L.shown(s) for s in new))
+        waiting = len(sync.read_logs(path).get(log, [])) - shared["applied"].get(log, 0)
+        if waiting:
+            said.append(f"  {waiting} changes WAIT. They were made after changes of another laptop that are not here yet. Connect to the shared folder.")
+        missing = [L.shown(s) for s in rows if s["id"] not in now and s.get("status", "").lower() in ("hung", "collected")]
+        if missing and not waiting:
+            said.append(f"  Hung on this phone, but not in your list: {', '.join(missing)}. Add them by hand if they are still there.")
+    questions = about_sharing(path)["questions"]
+    if questions:
+        said.append(f"\n{len(questions)} to decide: tap the button at the top.")
+    spots = list(now.values())
+    said.append("\n" + run(lambda _: L.look_over(spots, fresh))[0])
+    return "\n".join(said)
 
 
 def create(sent):
