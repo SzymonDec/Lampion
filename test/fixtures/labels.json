@@ -1,0 +1,132 @@
+[
+ {
+  "name": "1",
+  "code": "",
+  "label": "(1)"
+ },
+ {
+  "name": "1",
+  "code": "AB",
+  "label": "AB"
+ },
+ {
+  "name": "12",
+  "code": "",
+  "label": "(12)"
+ },
+ {
+  "name": "12",
+  "code": "AB",
+  "label": "AB"
+ },
+ {
+  "name": "S4",
+  "code": "",
+  "label": "(4)"
+ },
+ {
+  "name": "S4",
+  "code": "AB",
+  "label": "AB"
+ },
+ {
+  "name": "s4",
+  "code": "",
+  "label": "(4)"
+ },
+ {
+  "name": "s4",
+  "code": "AB",
+  "label": "AB"
+ },
+ {
+  "name": "4-2",
+  "code": "",
+  "label": "(4-2)"
+ },
+ {
+  "name": "4-2",
+  "code": "AB",
+  "label": "AB"
+ },
+ {
+  "name": "S4-2-3",
+  "code": "",
+  "label": "(4-2-3)"
+ },
+ {
+  "name": "S4-2-3",
+  "code": "AB",
+  "label": "AB"
+ },
+ {
+  "name": "S",
+  "code": "",
+  "label": "S"
+ },
+ {
+  "name": "S",
+  "code": "AB",
+  "label": "AB"
+ },
+ {
+  "name": "4a",
+  "code": "",
+  "label": "4a"
+ },
+ {
+  "name": "4a",
+  "code": "AB",
+  "label": "AB"
+ },
+ {
+  "name": "S-4",
+  "code": "",
+  "label": "S-4"
+ },
+ {
+  "name": "S-4",
+  "code": "AB",
+  "label": "AB"
+ },
+ {
+  "name": "START",
+  "code": "",
+  "label": "START"
+ },
+ {
+  "name": "START",
+  "code": "AB",
+  "label": "AB"
+ },
+ {
+  "name": "New-1",
+  "code": "",
+  "label": "New-1"
+ },
+ {
+  "name": "New-1",
+  "code": "AB",
+  "label": "AB"
+ },
+ {
+  "name": "SOWA",
+  "code": "",
+  "label": "SOWA"
+ },
+ {
+  "name": "SOWA",
+  "code": "AB",
+  "label": "AB"
+ },
+ {
+  "name": "ŻABA 3",
+  "code": "",
+  "label": "ŻABA 3"
+ },
+ {
+  "name": "ŻABA 3",
+  "code": "AB",
+  "label": "AB"
+ }
+]

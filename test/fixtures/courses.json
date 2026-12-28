@@ -1,0 +1,2931 @@
+[
+ {
+  "about": "the example",
+  "spots": "\ufeffid,name,code,kind,person,status,lat,lon,note,hung_lat,hung_lon,accuracy,hung_at\nsfe819a35d5e,START,,start,,,52.1015,19.5975,crossroads,,,,\ns5168d5fcb87,S1,,flag,,,52.1012,19.6010,top of the knoll,,,,\ns9eef3eb1925,S2,,flag,,,52.1009,19.6016,side of the knoll,,,,\nse2167e682d5,S3,,flag,,,52.0995,19.5982,by the path,,,,\nsb8547d221f7,S4,,flag,,,52.0996,19.6030,bend in the path,,,,\nsee04403580d,S5,,flag,,,52.1007,19.5990,,,,,\nsa1850eb1f45,FINISH,,finish,,,52.1003,19.6035,,,,,\n",
+  "text": "course,spot,role,near\nTZ,START,,\nTZ,S1,PK,\nTZ,S3,PK,\nTZ,S4,PK,\nTZ,S2,PS,S1\nTZ,FINISH,,\nTU,START,,\nTU,S2,PK,\nTU,S5,PK,\nTU,S1,PM,S2\nTU,FINISH,,\nTD,START,,\nTD,S5,PK,\nTD,S4,PK,\nTD,FINISH,,\n",
+  "finished": true,
+  "courses": [
+   {
+    "name": "TZ",
+    "stage": "",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "S1",
+      "PK",
+      ""
+     ],
+     [
+      "S3",
+      "PK",
+      ""
+     ],
+     [
+      "S4",
+      "PK",
+      ""
+     ],
+     [
+      "S2",
+      "PS",
+      "S1"
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 925.7767714632424,
+      "pk": 3,
+      "per_km": 20,
+      "basic": 22,
+      "late": 6,
+      "problems": [],
+      "decoys": [
+       {
+        "spot": "S2",
+        "role": "PS",
+        "near": "S1",
+        "gap": 52.95880022288581,
+        "least": 20.0,
+        "too_close": false
+       }
+      ],
+      "nearby": []
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 925.7767714632424,
+      "pk": 3,
+      "per_km": 25,
+      "basic": 31,
+      "late": 8,
+      "problems": [],
+      "decoys": [
+       {
+        "spot": "S2",
+        "role": "PS",
+        "near": "S1",
+        "gap": 52.95880022288581,
+        "least": 20.0,
+        "too_close": false
+       }
+      ],
+      "nearby": []
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 925.7767714632424,
+      "pk": 3,
+      "per_km": 20,
+      "basic": 23,
+      "late": 6,
+      "problems": [],
+      "decoys": [
+       {
+        "spot": "S2",
+        "role": "PS",
+        "near": "S1",
+        "gap": 52.95880022288581,
+        "least": 30.0,
+        "too_close": false
+       }
+      ],
+      "nearby": []
+     }
+    ]
+   },
+   {
+    "name": "TU",
+    "stage": "",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "S2",
+      "PK",
+      ""
+     ],
+     [
+      "S5",
+      "PK",
+      ""
+     ],
+     [
+      "S1",
+      "PM",
+      "S2"
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 779.8678920184653,
+      "pk": 2,
+      "per_km": 22.5,
+      "basic": 20,
+      "late": 5,
+      "problems": [],
+      "decoys": [
+       {
+        "spot": "S1",
+        "role": "PM",
+        "near": "S2",
+        "gap": 52.95880022288581,
+        "least": 50.0,
+        "too_close": false
+       }
+      ],
+      "nearby": []
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 779.8678920184653,
+      "pk": 2,
+      "per_km": 27.5,
+      "basic": 28,
+      "late": 7,
+      "problems": [],
+      "decoys": [
+       {
+        "spot": "S1",
+        "role": "PM",
+        "near": "S2",
+        "gap": 52.95880022288581,
+        "least": 50.0,
+        "too_close": false
+       }
+      ],
+      "nearby": []
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 779.8678920184653,
+      "pk": 2,
+      "per_km": 22.5,
+      "basic": 21,
+      "late": 6,
+      "problems": [],
+      "decoys": [
+       {
+        "spot": "S1",
+        "role": "PM",
+        "near": "S2",
+        "gap": 52.95880022288581,
+        "least": 75.0,
+        "too_close": true
+       }
+      ],
+      "nearby": []
+     }
+    ]
+   },
+   {
+    "name": "TD",
+    "stage": "",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "S5",
+      "PK",
+      ""
+     ],
+     [
+      "S4",
+      "PK",
+      ""
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 521.2483104229744,
+      "pk": 2,
+      "per_km": 27.5,
+      "basic": 17,
+      "late": 5,
+      "problems": [],
+      "decoys": [],
+      "nearby": []
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 521.2483104229744,
+      "pk": 2,
+      "per_km": 32.5,
+      "basic": 23,
+      "late": 6,
+      "problems": [],
+      "decoys": [],
+      "nearby": []
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 521.2483104229744,
+      "pk": 2,
+      "per_km": 27.5,
+      "basic": 18,
+      "late": 5,
+      "problems": [],
+      "decoys": [],
+      "nearby": []
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "about": "two stages, a bend, decoys and other flags near a PK",
+  "spots": "id;name;code;kind;lat;lon\ns0;START;;start;52,1;19,6\ns1;1;AB;;52,103;19,6\ns2;2;;;52,103;19,604\ns3;S3;;flag;52,1032;19,604\ns4;4;CD;;52,1034;19,6\ns5;ŻABA;;;52,1031;19,601\ns6;6;;;52,0992;19,6003\ns7;BEND;;bend;52,1015;19,606\ns8;FINISH;;finish;52,1;19,604\n",
+  "text": "course,spot,role,near\nE1-TZ,START,,\nE1-TZ,1,PK,\nE1-TZ,2,PK,\nE1-TZ,S3,PS,2\nE1-TZ,4,PM,1\nE1-TZ,BEND,,\nE1-TZ,FINISH,,\nE2-TU,START,,\nE2-TU,żaba,pk,\nE2-TU,1,PM,Żaba\nE2-TU,S3,PK,\nE2-TU,FINISH,,\ne2-td,START,,\ne2-td,6,PK,\ne2-td,START,,\ne2-td,FINISH,,\n",
+  "finished": true,
+  "courses": [
+   {
+    "name": "E1-TZ",
+    "stage": "E1",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "1",
+      "PK",
+      ""
+     ],
+     [
+      "2",
+      "PK",
+      ""
+     ],
+     [
+      "S3",
+      "PS",
+      "2"
+     ],
+     [
+      "4",
+      "PM",
+      "1"
+     ],
+     [
+      "BEND",
+      "bend",
+      ""
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 1039.8070028943057,
+      "pk": 2,
+      "per_km": 20,
+      "basic": 23,
+      "late": 6,
+      "problems": [],
+      "decoys": [
+       {
+        "spot": "S3",
+        "role": "PS",
+        "near": "2",
+        "gap": 22.253862273807158,
+        "least": 20.0,
+        "too_close": false
+       },
+       {
+        "spot": "4",
+        "role": "PM",
+        "near": "1",
+        "gap": 44.5077253063038,
+        "least": 50.0,
+        "too_close": true
+       }
+      ],
+      "nearby": [
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 1039.8070028943057,
+      "pk": 2,
+      "per_km": 25,
+      "basic": 32,
+      "late": 8,
+      "problems": [],
+      "decoys": [
+       {
+        "spot": "S3",
+        "role": "PS",
+        "near": "2",
+        "gap": 22.253862273807158,
+        "least": 20.0,
+        "too_close": false
+       },
+       {
+        "spot": "4",
+        "role": "PM",
+        "near": "1",
+        "gap": 44.5077253063038,
+        "least": 50.0,
+        "too_close": true
+       }
+      ],
+      "nearby": [
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 1039.8070028943057,
+      "pk": 2,
+      "per_km": 20,
+      "basic": 25,
+      "late": 7,
+      "problems": [],
+      "decoys": [
+       {
+        "spot": "S3",
+        "role": "PS",
+        "near": "2",
+        "gap": 22.253862273807158,
+        "least": 30.0,
+        "too_close": true
+       },
+       {
+        "spot": "4",
+        "role": "PM",
+        "near": "1",
+        "gap": 44.5077253063038,
+        "least": 75.0,
+        "too_close": true
+       }
+      ],
+      "nearby": []
+     }
+    ]
+   },
+   {
+    "name": "E2-TU",
+    "stage": "E2",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "ŻABA",
+      "PK",
+      ""
+     ],
+     [
+      "1",
+      "PM",
+      "ŻABA"
+     ],
+     [
+      "S3",
+      "PK",
+      ""
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 913.5978309833479,
+      "pk": 2,
+      "per_km": 22.5,
+      "basic": 23,
+      "late": 6,
+      "problems": [],
+      "decoys": [
+       {
+        "spot": "1",
+        "role": "PM",
+        "near": "ŻABA",
+        "gap": 69.41777342570924,
+        "least": 50.0,
+        "too_close": false
+       }
+      ],
+      "nearby": [
+       {
+        "spot": "2",
+        "near": "S3",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "ŻABA",
+        "gap": 76.21846296251812
+       }
+      ]
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 913.5978309833479,
+      "pk": 2,
+      "per_km": 27.5,
+      "basic": 32,
+      "late": 8,
+      "problems": [],
+      "decoys": [
+       {
+        "spot": "1",
+        "role": "PM",
+        "near": "ŻABA",
+        "gap": 69.41777342570924,
+        "least": 50.0,
+        "too_close": false
+       }
+      ],
+      "nearby": [
+       {
+        "spot": "2",
+        "near": "S3",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "ŻABA",
+        "gap": 76.21846296251812
+       }
+      ]
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 913.5978309833479,
+      "pk": 2,
+      "per_km": 22.5,
+      "basic": 24,
+      "late": 6,
+      "problems": [],
+      "decoys": [
+       {
+        "spot": "1",
+        "role": "PM",
+        "near": "ŻABA",
+        "gap": 69.41777342570924,
+        "least": 75.0,
+        "too_close": true
+       }
+      ],
+      "nearby": [
+       {
+        "spot": "2",
+        "near": "S3",
+        "gap": 22.253862273807158
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "E2-TD",
+    "stage": "E2",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "6",
+      "PK",
+      ""
+     ],
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 456.8163249158438,
+      "pk": 1,
+      "per_km": 27.5,
+      "basic": 14,
+      "late": 4,
+      "problems": [],
+      "decoys": [],
+      "nearby": []
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 456.8163249158438,
+      "pk": 1,
+      "per_km": 32.5,
+      "basic": 20,
+      "late": 5,
+      "problems": [],
+      "decoys": [],
+      "nearby": []
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 456.8163249158438,
+      "pk": 1,
+      "per_km": 27.5,
+      "basic": 15,
+      "late": 4,
+      "problems": [],
+      "decoys": [],
+      "nearby": []
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "about": "Polish Excel, unknown columns, empty rows",
+  "spots": "id;name;code;kind;lat;lon\ns0;START;;start;52,1;19,6\ns1;1;AB;;52,103;19,6\ns2;2;;;52,103;19,604\ns3;S3;;flag;52,1032;19,604\ns4;4;CD;;52,1034;19,6\ns5;ŻABA;;;52,1031;19,601\ns6;6;;;52,0992;19,6003\ns7;BEND;;bend;52,1015;19,606\ns8;FINISH;;finish;52,1;19,604\n",
+  "text": "\ufeffCourse;Spot;Role;Uwagi\r\ne1-tz;start;;\r\ne1-tz;1;pk;\"łatwy; blisko\"\r\n;;;\r\ne1-tz;finish;;\r\n",
+  "finished": true,
+  "courses": [
+   {
+    "name": "E1-TZ",
+    "stage": "E1",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "1",
+      "PK",
+      ""
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 765.7258710790898,
+      "pk": 1,
+      "per_km": 20,
+      "basic": 17,
+      "late": 5,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 765.7258710790898,
+      "pk": 1,
+      "per_km": 25,
+      "basic": 25,
+      "late": 7,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 765.7258710790898,
+      "pk": 1,
+      "per_km": 20,
+      "basic": 18,
+      "late": 5,
+      "problems": [],
+      "decoys": [],
+      "nearby": []
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "about": "every category in the name",
+  "spots": "id;name;code;kind;lat;lon\ns0;START;;start;52,1;19,6\ns1;1;AB;;52,103;19,6\ns2;2;;;52,103;19,604\ns3;S3;;flag;52,1032;19,604\ns4;4;CD;;52,1034;19,6\ns5;ŻABA;;;52,1031;19,601\ns6;6;;;52,0992;19,6003\ns7;BEND;;bend;52,1015;19,606\ns8;FINISH;;finish;52,1;19,604\n",
+  "text": "course,spot,role,near\nTP,START,,\nTP,1,PK,\nTP,2,PK,\nTP,FINISH,,\nTF,START,,\nTF,1,PK,\nTF,2,PK,\nTF,FINISH,,\nTD,START,,\nTD,1,PK,\nTD,2,PK,\nTD,FINISH,,\nTT,START,,\nTT,1,PK,\nTT,2,PK,\nTT,FINISH,,\nTM,START,,\nTM,1,PK,\nTM,2,PK,\nTM,FINISH,,\nTU,START,,\nTU,1,PK,\nTU,2,PK,\nTU,FINISH,,\nTJ,START,,\nTJ,1,PK,\nTJ,2,PK,\nTJ,FINISH,,\nTZ,START,,\nTZ,1,PK,\nTZ,2,PK,\nTZ,FINISH,,\nTS,START,,\nTS,1,PK,\nTS,2,PK,\nTS,FINISH,,\nE1-TZ,START,,\nE1-TZ,1,PK,\nE1-TZ,2,PK,\nE1-TZ,FINISH,,\ntz 2,START,,\ntz 2,1,PK,\ntz 2,2,PK,\ntz 2,FINISH,,\nTRASA TU,START,,\nTRASA TU,1,PK,\nTRASA TU,2,PK,\nTRASA TU,FINISH,,\nTZTU,START,,\nTZTU,1,PK,\nTZTU,2,PK,\nTZTU,FINISH,,\nE1,START,,\nE1,1,PK,\nE1,2,PK,\nE1,FINISH,,\nRodzinna,START,,\nRodzinna,1,PK,\nRodzinna,2,PK,\nRodzinna,FINISH,,\nŻtz,START,,\nŻtz,1,PK,\nŻtz,2,PK,\nŻtz,FINISH,,\nD1-TD-TZ,START,,\nD1-TD-TZ,1,PK,\nD1-TD-TZ,2,PK,\nD1-TD-TZ,FINISH,,\n",
+  "finished": true,
+  "courses": [
+   {
+    "name": "TP",
+    "stage": "",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "1",
+      "PK",
+      ""
+     ],
+     [
+      "2",
+      "PK",
+      ""
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 27.5,
+      "basic": 28,
+      "late": 7,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 32.5,
+      "basic": 37,
+      "late": 10,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 27.5,
+      "basic": 30,
+      "late": 8,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "TF",
+    "stage": "",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "1",
+      "PK",
+      ""
+     ],
+     [
+      "2",
+      "PK",
+      ""
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 27.5,
+      "basic": 28,
+      "late": 7,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 32.5,
+      "basic": 37,
+      "late": 10,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 27.5,
+      "basic": 30,
+      "late": 8,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "TD",
+    "stage": "",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "1",
+      "PK",
+      ""
+     ],
+     [
+      "2",
+      "PK",
+      ""
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 27.5,
+      "basic": 28,
+      "late": 7,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 32.5,
+      "basic": 37,
+      "late": 10,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 27.5,
+      "basic": 30,
+      "late": 8,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "TT",
+    "stage": "",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "1",
+      "PK",
+      ""
+     ],
+     [
+      "2",
+      "PK",
+      ""
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 25,
+      "basic": 26,
+      "late": 7,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 30,
+      "basic": 35,
+      "late": 9,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 25,
+      "basic": 27,
+      "late": 7,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "TM",
+    "stage": "",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "1",
+      "PK",
+      ""
+     ],
+     [
+      "2",
+      "PK",
+      ""
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 25,
+      "basic": 26,
+      "late": 7,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 30,
+      "basic": 35,
+      "late": 9,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 25,
+      "basic": 27,
+      "late": 7,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "TU",
+    "stage": "",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "1",
+      "PK",
+      ""
+     ],
+     [
+      "2",
+      "PK",
+      ""
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 22.5,
+      "basic": 24,
+      "late": 6,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 27.5,
+      "basic": 32,
+      "late": 8,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 22.5,
+      "basic": 25,
+      "late": 7,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "TJ",
+    "stage": "",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "1",
+      "PK",
+      ""
+     ],
+     [
+      "2",
+      "PK",
+      ""
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 22.5,
+      "basic": 24,
+      "late": 6,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 27.5,
+      "basic": 32,
+      "late": 8,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 22.5,
+      "basic": 25,
+      "late": 7,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "TZ",
+    "stage": "",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "1",
+      "PK",
+      ""
+     ],
+     [
+      "2",
+      "PK",
+      ""
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 20,
+      "basic": 21,
+      "late": 6,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 25,
+      "basic": 30,
+      "late": 8,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 20,
+      "basic": 23,
+      "late": 6,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "TS",
+    "stage": "",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "1",
+      "PK",
+      ""
+     ],
+     [
+      "2",
+      "PK",
+      ""
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 20,
+      "basic": 21,
+      "late": 6,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 25,
+      "basic": 30,
+      "late": 8,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 20,
+      "basic": 23,
+      "late": 6,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "E1-TZ",
+    "stage": "E1",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "1",
+      "PK",
+      ""
+     ],
+     [
+      "2",
+      "PK",
+      ""
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 20,
+      "basic": 21,
+      "late": 6,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 25,
+      "basic": 30,
+      "late": 8,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 20,
+      "basic": 23,
+      "late": 6,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "TZ 2",
+    "stage": "",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "1",
+      "PK",
+      ""
+     ],
+     [
+      "2",
+      "PK",
+      ""
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 20,
+      "basic": 21,
+      "late": 6,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 25,
+      "basic": 30,
+      "late": 8,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 20,
+      "basic": 23,
+      "late": 6,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "TRASA TU",
+    "stage": "",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "1",
+      "PK",
+      ""
+     ],
+     [
+      "2",
+      "PK",
+      ""
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 22.5,
+      "basic": 24,
+      "late": 6,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 27.5,
+      "basic": 32,
+      "late": 8,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 22.5,
+      "basic": 25,
+      "late": 7,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "TZTU",
+    "stage": "",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "1",
+      "PK",
+      ""
+     ],
+     [
+      "2",
+      "PK",
+      ""
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": null,
+      "basic": null,
+      "late": null,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": null,
+      "basic": null,
+      "late": null,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": null,
+      "basic": null,
+      "late": null,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "E1",
+    "stage": "",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "1",
+      "PK",
+      ""
+     ],
+     [
+      "2",
+      "PK",
+      ""
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": null,
+      "basic": null,
+      "late": null,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": null,
+      "basic": null,
+      "late": null,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": null,
+      "basic": null,
+      "late": null,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "RODZINNA",
+    "stage": "",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "1",
+      "PK",
+      ""
+     ],
+     [
+      "2",
+      "PK",
+      ""
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": null,
+      "basic": null,
+      "late": null,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": null,
+      "basic": null,
+      "late": null,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": null,
+      "basic": null,
+      "late": null,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "ŻTZ",
+    "stage": "",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "1",
+      "PK",
+      ""
+     ],
+     [
+      "2",
+      "PK",
+      ""
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 20,
+      "basic": 21,
+      "late": 6,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 25,
+      "basic": 30,
+      "late": 8,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 20,
+      "basic": 23,
+      "late": 6,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "D1-TD-TZ",
+    "stage": "D1",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "1",
+      "PK",
+      ""
+     ],
+     [
+      "2",
+      "PK",
+      ""
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 27.5,
+      "basic": 28,
+      "late": 7,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 32.5,
+      "basic": 37,
+      "late": 10,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 941.6968176677833,
+      "pk": 2,
+      "per_km": 27.5,
+      "basic": 30,
+      "late": 8,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "about": "no courses yet",
+  "spots": "id;name;code;kind;lat;lon\ns0;START;;start;52,1;19,6\ns1;1;AB;;52,103;19,6\ns2;2;;;52,103;19,604\ns3;S3;;flag;52,1032;19,604\ns4;4;CD;;52,1034;19,6\ns5;ŻABA;;;52,1031;19,601\ns6;6;;;52,0992;19,6003\ns7;BEND;;bend;52,1015;19,606\ns8;FINISH;;finish;52,1;19,604\n",
+  "text": "course,spot,role,near\n",
+  "finished": true,
+  "courses": []
+ },
+ {
+  "about": "no start and no finish",
+  "spots": "id;name;code;kind;lat;lon\ns0;START;;start;52,1;19,6\ns1;1;AB;;52,103;19,6\ns2;2;;;52,103;19,604\ns3;S3;;flag;52,1032;19,604\ns4;4;CD;;52,1034;19,6\ns5;ŻABA;;;52,1031;19,601\ns6;6;;;52,0992;19,6003\ns7;BEND;;bend;52,1015;19,606\ns8;FINISH;;finish;52,1;19,604\n",
+  "text": "course,spot,role,near\nTZ,1,PK,\nTZ,2,PK,\n",
+  "finished": true,
+  "courses": [
+   {
+    "name": "TZ",
+    "stage": "",
+    "entries": [
+     [
+      "1",
+      "PK",
+      ""
+     ],
+     [
+      "2",
+      "PK",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 274.08113171015776,
+      "pk": 2,
+      "per_km": 20,
+      "basic": 8,
+      "late": 2,
+      "problems": [
+       "The course should begin with a start and end with a finish, or the length is too short."
+      ],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 274.08113171015776,
+      "pk": 2,
+      "per_km": 25,
+      "basic": 13,
+      "late": 4,
+      "problems": [
+       "The course should begin with a start and end with a finish, or the length is too short."
+      ],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       },
+       {
+        "spot": "4",
+        "near": "1",
+        "gap": 44.5077253063038
+       },
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 274.08113171015776,
+      "pk": 2,
+      "per_km": 20,
+      "basic": 9,
+      "late": 3,
+      "problems": [
+       "The course should begin with a start and end with a finish, or the length is too short."
+      ],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "about": "a flag without a role",
+  "spots": "id;name;code;kind;lat;lon\ns0;START;;start;52,1;19,6\ns1;1;AB;;52,103;19,6\ns2;2;;;52,103;19,604\ns3;S3;;flag;52,1032;19,604\ns4;4;CD;;52,1034;19,6\ns5;ŻABA;;;52,1031;19,601\ns6;6;;;52,0992;19,6003\ns7;BEND;;bend;52,1015;19,606\ns8;FINISH;;finish;52,1;19,604\n",
+  "text": "course,spot,role,near\nTZ,START,,\nTZ,1,,\nTZ,2,PK,\nTZ,FINISH,,\n",
+  "finished": false,
+  "courses": [
+   {
+    "name": "TZ",
+    "stage": "",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "1",
+      "",
+      ""
+     ],
+     [
+      "2",
+      "PK",
+      ""
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 1,
+      "per_km": 20,
+      "basic": 20,
+      "late": 5,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       }
+      ]
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 941.6968176677833,
+      "pk": 1,
+      "per_km": 25,
+      "basic": 29,
+      "late": 8,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       }
+      ]
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 941.6968176677833,
+      "pk": 1,
+      "per_km": 20,
+      "basic": 22,
+      "late": 6,
+      "problems": [],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "S3",
+        "near": "2",
+        "gap": 22.253862273807158
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "about": "a decoy without its PK",
+  "spots": "id;name;code;kind;lat;lon\ns0;START;;start;52,1;19,6\ns1;1;AB;;52,103;19,6\ns2;2;;;52,103;19,604\ns3;S3;;flag;52,1032;19,604\ns4;4;CD;;52,1034;19,6\ns5;ŻABA;;;52,1031;19,601\ns6;6;;;52,0992;19,6003\ns7;BEND;;bend;52,1015;19,606\ns8;FINISH;;finish;52,1;19,604\n",
+  "text": "course,spot,role,near\nTZ,START,,\nTZ,1,PK,\nTZ,S3,PS,2\nTZ,4,PM,\nTZ,FINISH,,\n",
+  "finished": false,
+  "courses": [
+   {
+    "name": "TZ",
+    "stage": "",
+    "entries": [
+     [
+      "START",
+      "start",
+      ""
+     ],
+     [
+      "1",
+      "PK",
+      ""
+     ],
+     [
+      "S3",
+      "PS",
+      "2"
+     ],
+     [
+      "4",
+      "PM",
+      ""
+     ],
+     [
+      "FINISH",
+      "finish",
+      ""
+     ]
+    ],
+    "answers": [
+     {
+      "night": false,
+      "climb": null,
+      "scale": 10000,
+      "near": 100,
+      "length": 765.7258710790898,
+      "pk": 1,
+      "per_km": 20,
+      "basic": 17,
+      "late": 5,
+      "problems": [
+       "PS (3) needs a PK on this course.",
+       "PM CD needs a PK on this course."
+      ],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": true,
+      "climb": 40,
+      "scale": 10000,
+      "near": 100,
+      "length": 765.7258710790898,
+      "pk": 1,
+      "per_km": 25,
+      "basic": 25,
+      "late": 7,
+      "problems": [
+       "PS (3) needs a PK on this course.",
+       "PM CD needs a PK on this course."
+      ],
+      "decoys": [],
+      "nearby": [
+       {
+        "spot": "ŻABA",
+        "near": "1",
+        "gap": 69.41777342570924
+       }
+      ]
+     },
+     {
+      "night": false,
+      "climb": 12.5,
+      "scale": 15000,
+      "near": 25,
+      "length": 765.7258710790898,
+      "pk": 1,
+      "per_km": 20,
+      "basic": 18,
+      "late": 5,
+      "problems": [
+       "PS (3) needs a PK on this course.",
+       "PM CD needs a PK on this course."
+      ],
+      "decoys": [],
+      "nearby": []
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "about": "a flag that isn't on the list",
+  "spots": "id;name;code;kind;lat;lon\ns0;START;;start;52,1;19,6\ns1;1;AB;;52,103;19,6\ns2;2;;;52,103;19,604\ns3;S3;;flag;52,1032;19,604\ns4;4;CD;;52,1034;19,6\ns5;ŻABA;;;52,1031;19,601\ns6;6;;;52,0992;19,6003\ns7;BEND;;bend;52,1015;19,606\ns8;FINISH;;finish;52,1;19,604\n",
+  "text": "course,spot,role,near\nTZ,77,PK,\n",
+  "finished": false,
+  "courses": null
+ },
+ {
+  "about": "a flag twice on a course",
+  "spots": "id;name;code;kind;lat;lon\ns0;START;;start;52,1;19,6\ns1;1;AB;;52,103;19,6\ns2;2;;;52,103;19,604\ns3;S3;;flag;52,1032;19,604\ns4;4;CD;;52,1034;19,6\ns5;ŻABA;;;52,1031;19,601\ns6;6;;;52,0992;19,6003\ns7;BEND;;bend;52,1015;19,606\ns8;FINISH;;finish;52,1;19,604\n",
+  "text": "course,spot,role,near\nTZ,1,PK,\nTZ,1,PS,1\n",
+  "finished": false,
+  "courses": null
+ },
+ {
+  "about": "no course",
+  "spots": "id;name;code;kind;lat;lon\ns0;START;;start;52,1;19,6\ns1;1;AB;;52,103;19,6\ns2;2;;;52,103;19,604\ns3;S3;;flag;52,1032;19,604\ns4;4;CD;;52,1034;19,6\ns5;ŻABA;;;52,1031;19,601\ns6;6;;;52,0992;19,6003\ns7;BEND;;bend;52,1015;19,606\ns8;FINISH;;finish;52,1;19,604\n",
+  "text": "course,spot,role,near\n,1,PK,\n",
+  "finished": false,
+  "courses": null
+ },
+ {
+  "about": "no column role",
+  "spots": "id;name;code;kind;lat;lon\ns0;START;;start;52,1;19,6\ns1;1;AB;;52,103;19,6\ns2;2;;;52,103;19,604\ns3;S3;;flag;52,1032;19,604\ns4;4;CD;;52,1034;19,6\ns5;ŻABA;;;52,1031;19,601\ns6;6;;;52,0992;19,6003\ns7;BEND;;bend;52,1015;19,606\ns8;FINISH;;finish;52,1;19,604\n",
+  "text": "course,spot\nTZ,1\n",
+  "finished": false,
+  "courses": null
+ }
+]

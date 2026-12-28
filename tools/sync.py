@@ -19,6 +19,7 @@ from datetime import datetime
 from pathlib import Path
 
 import lampion as L
+from lampion import swap_in
 
 EVENT = "lampion-event.json"
 FORMAT = 1
@@ -224,12 +225,6 @@ def add_phone(path, conf, log, lines):
 
 def new_log():
     return secrets.token_hex(6)
-
-
-def swap_in(path, data):
-    new = path.with_name(path.name + ".new")
-    new.write_bytes(data)
-    new.replace(path)
 
 
 def load(path):

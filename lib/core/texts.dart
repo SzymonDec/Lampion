@@ -237,4 +237,16 @@ abstract final class Texts {
   static const photoSaved = 'Photo saved';
   static String photoSavedText(String name) => 'Your photo of $name is saved.';
   static const photoNotSaved = 'A photo was NOT saved';
+
+  // Mistakes in courses.csv
+  static const notCourses = 'This file is not a list of courses.';
+  static String mistakeInCourses(String mistake) =>
+      'The courses have a mistake.\n\n$mistake';
+  static const courseMissing = 'the course is missing.';
+  static String noSuchSpot(String name) => "there is no spot called '$name'.";
+  static String needsRole(String name) => '$name needs a role: PK, PS or PM.';
+  static String twiceOnCourse(String name, String course) =>
+      '$name is already on course $course.';
+  static String decoyNeedsPk(String course, String name) =>
+      "Course $course: $name needs the name of its PK in the column 'near'.";
 }

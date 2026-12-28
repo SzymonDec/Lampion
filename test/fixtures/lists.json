@@ -1,0 +1,417 @@
+[
+ {
+  "about": "the example",
+  "encoding": "utf-8",
+  "text": "\ufeffid,name,code,kind,person,status,lat,lon,note,hung_lat,hung_lon,accuracy,hung_at\nsfe819a35d5e,START,,start,,,52.1015,19.5975,crossroads,,,,\ns5168d5fcb87,S1,,flag,,,52.1012,19.6010,top of the knoll,,,,\ns9eef3eb1925,S2,,flag,,,52.1009,19.6016,side of the knoll,,,,\nse2167e682d5,S3,,flag,,,52.0995,19.5982,by the path,,,,\nsb8547d221f7,S4,,flag,,,52.0996,19.6030,bend in the path,,,,\nsee04403580d,S5,,flag,,,52.1007,19.5990,,,,,\nsa1850eb1f45,FINISH,,finish,,,52.1003,19.6035,,,,,\n",
+  "spots": [
+   {
+    "id": "sfe819a35d5e",
+    "name": "START",
+    "kind": "start",
+    "lat": 52.1015,
+    "lon": 19.5975,
+    "note": "crossroads",
+    "status": "planned",
+    "label": "START"
+   },
+   {
+    "id": "s5168d5fcb87",
+    "name": "S1",
+    "kind": "flag",
+    "lat": 52.1012,
+    "lon": 19.601,
+    "note": "top of the knoll",
+    "status": "planned",
+    "label": "(1)"
+   },
+   {
+    "id": "s9eef3eb1925",
+    "name": "S2",
+    "kind": "flag",
+    "lat": 52.1009,
+    "lon": 19.6016,
+    "note": "side of the knoll",
+    "status": "planned",
+    "label": "(2)"
+   },
+   {
+    "id": "se2167e682d5",
+    "name": "S3",
+    "kind": "flag",
+    "lat": 52.0995,
+    "lon": 19.5982,
+    "note": "by the path",
+    "status": "planned",
+    "label": "(3)"
+   },
+   {
+    "id": "sb8547d221f7",
+    "name": "S4",
+    "kind": "flag",
+    "lat": 52.0996,
+    "lon": 19.603,
+    "note": "bend in the path",
+    "status": "planned",
+    "label": "(4)"
+   },
+   {
+    "id": "see04403580d",
+    "name": "S5",
+    "kind": "flag",
+    "lat": 52.1007,
+    "lon": 19.599,
+    "status": "planned",
+    "label": "(5)"
+   },
+   {
+    "id": "sa1850eb1f45",
+    "name": "FINISH",
+    "kind": "finish",
+    "lat": 52.1003,
+    "lon": 19.6035,
+    "status": "planned",
+    "label": "FINISH"
+   }
+  ]
+ },
+ {
+  "about": "only the columns that a list needs",
+  "encoding": "utf-8",
+  "text": "name,lat,lon\n1,52.1,19.6\n",
+  "spots": [
+   {
+    "name": "1",
+    "lat": 52.1,
+    "lon": 19.6,
+    "kind": "flag",
+    "id": "new",
+    "status": "planned",
+    "label": "(1)"
+   }
+  ]
+ },
+ {
+  "about": "Polish Excel: BOM, semicolons, decimal commas, Windows line ends",
+  "encoding": "utf-8",
+  "text": "\ufeffid;name;code;kind;lat;lon;note\r\ns1;START;;start;52,1015;19,5975;\r\ns2;1;AB;;52,1012;19,601;źródło, obok ścieżki\r\n",
+  "spots": [
+   {
+    "id": "s1",
+    "name": "START",
+    "kind": "start",
+    "lat": 52.1015,
+    "lon": 19.5975,
+    "status": "planned",
+    "label": "START"
+   },
+   {
+    "id": "s2",
+    "name": "1",
+    "code": "AB",
+    "kind": "flag",
+    "lat": 52.1012,
+    "lon": 19.601,
+    "note": "źródło, obok ścieżki",
+    "status": "planned",
+    "label": "AB"
+   }
+  ]
+ },
+ {
+  "about": "quotes, commas and new lines in a note",
+  "encoding": "utf-8",
+  "text": "id,name,lat,lon,note\ns1,1,52.1,19.6,\"a \"\"big\"\" tree, left\nside; 3 m\"\ns2,2,52.1,19.7,\"\"\ns3,3,52.1,19.8,a 5\" pipe\ns4,4,52.1,19.9,\"old\" tree\n",
+  "spots": [
+   {
+    "id": "s1",
+    "name": "1",
+    "lat": 52.1,
+    "lon": 19.6,
+    "note": "a \"big\" tree, left\nside; 3 m",
+    "kind": "flag",
+    "status": "planned",
+    "label": "(1)"
+   },
+   {
+    "id": "s2",
+    "name": "2",
+    "lat": 52.1,
+    "lon": 19.7,
+    "kind": "flag",
+    "status": "planned",
+    "label": "(2)"
+   },
+   {
+    "id": "s3",
+    "name": "3",
+    "lat": 52.1,
+    "lon": 19.8,
+    "note": "a 5\" pipe",
+    "kind": "flag",
+    "status": "planned",
+    "label": "(3)"
+   },
+   {
+    "id": "s4",
+    "name": "4",
+    "lat": 52.1,
+    "lon": 19.9,
+    "note": "old tree",
+    "kind": "flag",
+    "status": "planned",
+    "label": "(4)"
+   }
+  ]
+ },
+ {
+  "about": "every column, with empty kind and status",
+  "encoding": "utf-8",
+  "text": "id,name,code,kind,person,status,lat,lon,note,hung_lat,hung_lon,accuracy,hung_at,hung_by\ns1,1,AB,,Łucja,hung,52.1,19.6,bród,52.10001,19.60002,4.5,2027-01-15T07:10:05+01:00,Żaneta\ns2,2,,flag,,,52.1,19.7,,,,,,\ns3,3,CD,FLAG,,Collected,52.1,19.8,,,,,2027-01-15T08:00:00+01:00,\n",
+  "spots": [
+   {
+    "id": "s1",
+    "name": "1",
+    "code": "AB",
+    "kind": "flag",
+    "person": "Łucja",
+    "status": "hung",
+    "lat": 52.1,
+    "lon": 19.6,
+    "note": "bród",
+    "hung_lat": 52.10001,
+    "hung_lon": 19.60002,
+    "accuracy": 4.5,
+    "hung_at": "2027-01-15T07:10:05+01:00",
+    "hung_by": "Żaneta",
+    "label": "AB"
+   },
+   {
+    "id": "s2",
+    "name": "2",
+    "kind": "flag",
+    "lat": 52.1,
+    "lon": 19.7,
+    "status": "planned",
+    "label": "(2)"
+   },
+   {
+    "id": "s3",
+    "name": "3",
+    "code": "CD",
+    "kind": "flag",
+    "status": "collected",
+    "lat": 52.1,
+    "lon": 19.8,
+    "hung_at": "2027-01-15T08:00:00+01:00",
+    "label": "CD"
+   }
+  ]
+ },
+ {
+  "about": "columns that Lampion doesn't know",
+  "encoding": "utf-8",
+  "text": "id,name,lat,lon,Colour,wysokość\ns1,1,52.1,19.6,red,120\ns2,2,52.1,19.7,,\n",
+  "spots": [
+   {
+    "id": "s1",
+    "name": "1",
+    "lat": 52.1,
+    "lon": 19.6,
+    "colour": "red",
+    "wysokość": "120",
+    "kind": "flag",
+    "status": "planned",
+    "label": "(1)"
+   },
+   {
+    "id": "s2",
+    "name": "2",
+    "lat": 52.1,
+    "lon": 19.7,
+    "kind": "flag",
+    "status": "planned",
+    "label": "(2)"
+   }
+  ]
+ },
+ {
+  "about": "capitals and spaces around the cells",
+  "encoding": "utf-8",
+  "text": "ID , Name,LAT,Lon\n s1 , 1 , 52.1 , 19.6 \n",
+  "spots": [
+   {
+    "id": "s1",
+    "name": "1",
+    "lat": 52.1,
+    "lon": 19.6,
+    "kind": "flag",
+    "status": "planned",
+    "label": "(1)"
+   }
+  ]
+ },
+ {
+  "about": "empty rows and rows that are too short",
+  "encoding": "utf-8",
+  "text": "id,name,lat,lon,note,code\n\ns1,1,52.1,19.6\n,,,,,\ns2,2,52.1,19.7,ditch\n\n",
+  "spots": [
+   {
+    "id": "s1",
+    "name": "1",
+    "lat": 52.1,
+    "lon": 19.6,
+    "kind": "flag",
+    "status": "planned",
+    "label": "(1)"
+   },
+   {
+    "id": "s2",
+    "name": "2",
+    "lat": 52.1,
+    "lon": 19.7,
+    "note": "ditch",
+    "kind": "flag",
+    "status": "planned",
+    "label": "(2)"
+   }
+  ]
+ },
+ {
+  "about": "a list without ids",
+  "encoding": "utf-8",
+  "text": "id,name,lat,lon\n,1,52.1,19.6\ns2,2,52.1,19.7\n",
+  "spots": [
+   {
+    "id": "new",
+    "name": "1",
+    "lat": 52.1,
+    "lon": 19.6,
+    "kind": "flag",
+    "status": "planned",
+    "label": "(1)"
+   },
+   {
+    "id": "s2",
+    "name": "2",
+    "lat": 52.1,
+    "lon": 19.7,
+    "kind": "flag",
+    "status": "planned",
+    "label": "(2)"
+   }
+  ]
+ },
+ {
+  "about": "old Mac line ends",
+  "encoding": "utf-8",
+  "text": "id,name,lat,lon\rs1,1,52.1,19.6\rs2,2,52.1,19.7\r",
+  "spots": [
+   {
+    "id": "s1",
+    "name": "1",
+    "lat": 52.1,
+    "lon": 19.6,
+    "kind": "flag",
+    "status": "planned",
+    "label": "(1)"
+   },
+   {
+    "id": "s2",
+    "name": "2",
+    "lat": 52.1,
+    "lon": 19.7,
+    "kind": "flag",
+    "status": "planned",
+    "label": "(2)"
+   }
+  ]
+ },
+ {
+  "about": "a line end is missing at the end",
+  "encoding": "utf-8",
+  "text": "id,name,lat,lon\ns1,1,52.1,19.6",
+  "spots": [
+   {
+    "id": "s1",
+    "name": "1",
+    "lat": 52.1,
+    "lon": 19.6,
+    "kind": "flag",
+    "status": "planned",
+    "label": "(1)"
+   }
+  ]
+ },
+ {
+  "about": "an empty file",
+  "encoding": "utf-8",
+  "text": "",
+  "spots": null
+ },
+ {
+  "about": "not a list",
+  "encoding": "utf-8",
+  "text": "Hello, this is a letter.\n",
+  "spots": null
+ },
+ {
+  "about": "no column lon",
+  "encoding": "utf-8",
+  "text": "name,lat\n1,52.1\n",
+  "spots": null
+ },
+ {
+  "about": "no name",
+  "encoding": "utf-8",
+  "text": "name,lat,lon\n,52.1,19.6\n",
+  "spots": null
+ },
+ {
+  "about": "no position",
+  "encoding": "utf-8",
+  "text": "name,lat,lon\n1,,\n",
+  "spots": null
+ },
+ {
+  "about": "a position that is no number",
+  "encoding": "utf-8",
+  "text": "name,lat,lon\n1,52.1,east\n",
+  "spots": null
+ },
+ {
+  "about": "lat and lon are swapped",
+  "encoding": "utf-8",
+  "text": "name,lat,lon\n1,19.6,52.1\n",
+  "spots": null
+ },
+ {
+  "about": "the same name twice",
+  "encoding": "utf-8",
+  "text": "name,lat,lon\nżaba,52.1,19.6\nŻABA,52.1,19.7\n",
+  "spots": null
+ },
+ {
+  "about": "the same id twice",
+  "encoding": "utf-8",
+  "text": "id,name,lat,lon\ns1,1,52.1,19.6\ns1,2,52.1,19.7\n",
+  "spots": null
+ },
+ {
+  "about": "an unknown kind",
+  "encoding": "utf-8",
+  "text": "name,lat,lon,kind\n1,52.1,19.6,tree\n",
+  "spots": null
+ },
+ {
+  "about": "a quote that is never closed",
+  "encoding": "utf-8",
+  "text": "name,lat,lon,note\n1,52.1,19.6,\"big tree\n2,52.1,19.7,\n",
+  "spots": null
+ },
+ {
+  "about": "not UTF-8",
+  "encoding": "latin1",
+  "text": "name,lat,lon,note\n1,52.1,19.6,bród\n",
+  "spots": null
+ }
+]
