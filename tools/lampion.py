@@ -21,7 +21,7 @@ courses.csv  who uses which spot. Columns: course, spot, role, near.
 
 The same spot can be a PK for TZ, a PS for TU and nothing for TD.
 """
-import argparse, base64, csv, io, json, math, os, re, struct, sys, uuid
+import argparse, base64, csv, io, json, math, os, re, struct, sys, time, uuid
 import xml.etree.ElementTree as ET
 from datetime import datetime
 from pathlib import Path
@@ -108,11 +108,17 @@ def read_table(path, needed):
         lines = list(f)
     if list(csv.reader([*lines, "end"], delimiter=comma))[-1] != ["end"]:  # our extra line became part of a note, so the last flags did too
         sys.exit(f'{path.name}: a quote (") is never closed. Nothing was changed.')
-    reader = csv.DictReader(lines, delimiter=comma)
-    columns = [(c or "").strip().lower() for c in reader.fieldnames or []]
-    reader.fieldnames = columns
-    rows = [(n, {k: (v or "").strip() for k, v in r.items() if k and not isinstance(v, list)})
-            for n, r in enumerate(reader, 2)]
+    reader, rows, start = csv.reader(lines, delimiter=comma), [], 2
+    columns = [c.strip().lower() for c in next(reader, [])]
+    for cells in reader:
+        row = dict.fromkeys(filter(None, columns), "")
+        for i, cell in enumerate(c.strip() for c in cells):
+            if i < len(columns) and columns[i]:
+                row[columns[i]] = cell
+            elif cell:  # often a comma in a note without quotes
+                sys.exit(f"{path.name}, line {start}: '{cell}' is in a column that has no name. Nothing was changed.")
+        rows.append((start, row))
+        start = reader.line_num + 1
     missing = [c for c in needed if c not in columns]
     if missing:
         sys.exit(f"{path.name} has no column called {', '.join(missing)}.")
@@ -163,7 +169,13 @@ def swap_in(path, data):
         f.write(data)
         f.flush()
         os.fsync(f.fileno())
-    new.replace(path)
+    for wait in (.05, .1, .2, .4, .8, None):
+        try:
+            return new.replace(path)
+        except PermissionError:  # a virus scanner looks at new files for a moment
+            if wait is None:
+                raise
+            time.sleep(wait)
 
 
 def save_spots(path, columns, spots, copy_old=True):

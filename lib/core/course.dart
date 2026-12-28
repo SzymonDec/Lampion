@@ -123,4 +123,4 @@ class Course {
   }
 }
 
-double _between(Spot a, Spot b) => exactMetres(a.lat, a.lon, b.lat, b.lon);
+double _between(Spot a, Spot b) => metresBetween(a.lat, a.lon, b.lat, b.lon);

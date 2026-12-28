@@ -161,6 +161,26 @@ class Files(unittest.TestCase):
         # Flags 2 and 3 would become part of the note of flag 1, without a word.
         self.refuses('name,lat,lon,note\n1,52.1,19.6,"big tree\n2,52.1,19.7,\n3,52.1,19.8,\n', "never closed")
 
+    def test_text_after_a_comma_is_never_dropped(self):
+        # Without quotes around the note, "left" is one cell too many.
+        self.refuses("name,lat,lon,note\n1,52.1,19.6,by the path, left\n", "line 2: 'left' is in a column that has no name")
+
+    def test_the_line_in_a_message_is_the_line_in_the_file(self):
+        self.refuses("name,lat,lon\n\n\n1,x,19.6\n", "line 4")
+        self.refuses('name,note,lat,lon\n1,"two\nlines",52.1,19.6\n2,,x,19.6\n', "line 4")
+
+    def test_a_file_that_is_locked_for_a_moment_is_saved(self):
+        path, real, tries = self.file("a.csv", "old"), Path.replace, []
+
+        def locked_twice(new, old):
+            tries.append(1)
+            if len(tries) < 3:
+                raise PermissionError
+            return real(new, old)
+        with mock.patch.object(Path, "replace", locked_twice):
+            L.swap_in(path, b"new")
+        self.assertEqual((path.read_text(), len(tries)), ("new", 3))
+
     def test_a_new_file_is_on_the_disk_before_the_old_one_goes(self):
         spots = [dict(id="s1", name="1", lat="52.1", lon="19.6")]
         for save in (lambda p: L.save_spots(p, L.FIELDS, spots, copy_old=False), lambda p: desktop.write_safely(p, "new 1"),

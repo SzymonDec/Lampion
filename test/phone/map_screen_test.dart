@@ -576,7 +576,7 @@ void main() {
       expect(find.text('Not hung yet'), findsOneWidget);
       gps.measure(52.0995, 19.5992, 5);
       await tester.pumpAndSettle();
-      expect(find.text('Not hung yet, 68 m from you'), findsOneWidget);
+      expect(find.text('Not hung yet, 69 m from you'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField), 'ab');
       await tap(tester, 'I hung it');

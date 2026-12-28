@@ -63,7 +63,7 @@ void main() {
         for (final num v in f['places']) v.toDouble(),
       ];
       expect(
-        exactMetres(lat1, lon1, lat2, lon2),
+        metresBetween(lat1, lon1, lat2, lon2),
         closeTo(f['metres'], 0.01),
         reason: '$f',
       );
