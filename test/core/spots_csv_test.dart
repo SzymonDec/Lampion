@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lampion/sender.dart';
-import 'package:lampion/spot.dart';
-import 'package:lampion/spots_csv.dart';
+import 'package:lampion/phone/sender.dart';
+import 'package:lampion/core/spot.dart';
+import 'package:lampion/core/spots_csv.dart';
 
 // All places here are made up.
 

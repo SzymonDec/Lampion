@@ -3,15 +3,15 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:lampion/camera.dart';
-import 'package:lampion/event_map.dart';
-import 'package:lampion/gps.dart';
-import 'package:lampion/inbox.dart';
-import 'package:lampion/merge.dart';
-import 'package:lampion/sender.dart';
-import 'package:lampion/spot.dart';
-import 'package:lampion/spot_store.dart';
-import 'package:lampion/spots_csv.dart';
+import 'package:lampion/phone/camera.dart';
+import 'package:lampion/core/event_map.dart';
+import 'package:lampion/phone/gps.dart';
+import 'package:lampion/phone/inbox.dart';
+import 'package:lampion/core/merge.dart';
+import 'package:lampion/phone/sender.dart';
+import 'package:lampion/core/spot.dart';
+import 'package:lampion/phone/spot_store.dart';
+import 'package:lampion/core/spots_csv.dart';
 
 /// Stands in for the database, which has its own tests.
 class FakeStore implements SpotStore {

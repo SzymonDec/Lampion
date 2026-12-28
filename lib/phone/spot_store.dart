@@ -4,11 +4,11 @@ import 'dart:typed_data';
 
 import 'package:sqflite/sqflite.dart';
 
-import 'event_map.dart';
-import 'merge.dart';
-import 'spot.dart';
-import 'spots_csv.dart';
-import 'texts.dart';
+import '../core/event_map.dart';
+import '../core/merge.dart';
+import '../core/spot.dart';
+import '../core/spots_csv.dart';
+import '../core/texts.dart';
 
 /// The photo is too large for the database to give it back.
 class PhotoTooLargeException implements Exception {

@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'buttons.dart';
 import 'camera.dart';
 import 'dialogs.dart';
-import 'event_map.dart';
+import '../core/event_map.dart';
 import 'events_screen.dart';
 import 'flag_screen.dart';
 import 'gps.dart';
@@ -16,14 +16,14 @@ import 'list_screen.dart';
 import 'map_view.dart';
 import 'move_screen.dart';
 import 'my_position.dart';
-import 'new_flag.dart';
+import '../core/new_flag.dart';
 import 'new_flag_screen.dart';
 import 'send_dialog.dart';
 import 'sender.dart';
-import 'spot.dart';
+import '../core/spot.dart';
 import 'spot_store.dart';
-import 'spots_csv.dart';
-import 'texts.dart';
+import '../core/spots_csv.dart';
+import '../core/texts.dart';
 
 /// Lets the user choose one or more files. Empty if they change their mind.
 Future<List<Uint8List>> pickEventFiles() async {

@@ -8,10 +8,10 @@ import 'dialogs.dart';
 import 'gps.dart';
 import 'map_view.dart';
 import 'my_position.dart';
-import 'new_flag.dart';
-import 'spot.dart';
+import '../core/new_flag.dart';
+import '../core/spot.dart';
 import 'spot_store.dart';
-import 'texts.dart';
+import '../core/texts.dart';
 
 /// The flag that was saved. [before] is what it was earlier, if it is a
 /// planned flag that hangs now, or null if it is really a new one.

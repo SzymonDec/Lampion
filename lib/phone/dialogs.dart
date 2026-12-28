@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'buttons.dart';
-import 'spot.dart';
-import 'texts.dart';
+import '../core/spot.dart';
+import '../core/texts.dart';
 
 const _large = TextStyle(fontSize: 20);
 

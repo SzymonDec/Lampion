@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'buttons.dart';
-import 'texts.dart';
+import '../core/texts.dart';
 
 /// The name of the user, and what to do with the list.
 typedef SendChoice = ({String name, bool share});

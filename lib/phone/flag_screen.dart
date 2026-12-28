@@ -6,12 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import 'buttons.dart';
 import 'camera.dart';
 import 'dialogs.dart';
-import 'event_map.dart';
+import '../core/event_map.dart';
 import 'gps.dart';
 import 'my_position.dart';
-import 'spot.dart';
+import '../core/spot.dart';
 import 'spot_store.dart';
-import 'texts.dart';
+import '../core/texts.dart';
 
 /// A position is good enough when it is this exact, in metres.
 const goodAccuracy = 15.0;

@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'map_screen.dart';
-import 'spot_store.dart';
+import 'phone/map_screen.dart';
+import 'phone/spot_store.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();

@@ -2,12 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import 'buttons.dart';
 import 'dialogs.dart';
-import 'event_map.dart';
+import '../core/event_map.dart';
 import 'map_view.dart';
 import 'my_position.dart';
-import 'spot.dart';
+import '../core/spot.dart';
 import 'spot_store.dart';
-import 'texts.dart';
+import '../core/texts.dart';
 
 /// Moves one flag: the user moves the map until the cross is right.
 ///

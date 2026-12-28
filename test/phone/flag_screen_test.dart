@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lampion/gps.dart';
-import 'package:lampion/map_screen.dart';
-import 'package:lampion/spot.dart';
+import 'package:lampion/phone/gps.dart';
+import 'package:lampion/phone/map_screen.dart';
+import 'package:lampion/core/spot.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fakes.dart';

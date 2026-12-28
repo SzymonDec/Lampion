@@ -4,7 +4,7 @@ import 'buttons.dart';
 import 'dialogs.dart';
 import 'list_screen.dart';
 import 'spot_store.dart';
-import 'texts.dart';
+import '../core/texts.dart';
 
 /// What a file has in it. One file can have both.
 enum FileKind { map, flags }

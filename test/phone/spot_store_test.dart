@@ -3,11 +3,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lampion/event_map.dart';
-import 'package:lampion/new_flag.dart';
-import 'package:lampion/spot.dart';
-import 'package:lampion/spot_store.dart';
-import 'package:lampion/spots_csv.dart';
+import 'package:lampion/core/event_map.dart';
+import 'package:lampion/core/new_flag.dart';
+import 'package:lampion/core/spot.dart';
+import 'package:lampion/phone/spot_store.dart';
+import 'package:lampion/core/spots_csv.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 // All places here are made up.

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lampion/spot.dart';
+import 'package:lampion/core/spot.dart';
 
 // All places here are made up.
 const planned = Spot(

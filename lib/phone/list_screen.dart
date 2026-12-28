@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'spot.dart';
-import 'texts.dart';
+import '../core/spot.dart';
+import '../core/texts.dart';
 
 /// Only the flags: start, finish and bends are not hung.
 List<Spot> flagsOf(List<Spot> spots) => [

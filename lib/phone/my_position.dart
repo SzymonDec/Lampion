@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'gps.dart';
-import 'spot.dart';
+import '../core/spot.dart';
 
 /// After this time the user may be somewhere else, so we forget a measurement.
 const tooOld = Duration(seconds: 10);

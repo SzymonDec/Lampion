@@ -3,9 +3,9 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import 'my_position.dart';
-import 'spot.dart';
+import '../core/spot.dart';
 import 'spot_store.dart';
-import 'texts.dart';
+import '../core/texts.dart';
 
 /// A finger is wide. A tap this close to a flag, in dp, means that flag.
 /// Together it is a circle of 56 dp around each flag.

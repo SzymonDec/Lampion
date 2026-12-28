@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lampion/event_map.dart';
-import 'package:lampion/spots_csv.dart';
+import 'package:lampion/core/event_map.dart';
+import 'package:lampion/core/spots_csv.dart';
 
 // The example is a made-up place.
 void main() {

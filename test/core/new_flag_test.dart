@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lampion/new_flag.dart';
-import 'package:lampion/spot.dart';
+import 'package:lampion/core/new_flag.dart';
+import 'package:lampion/core/spot.dart';
 
-import 'fakes.dart';
+import '../phone/fakes.dart';
 
 // All places here are made up.
 const Place cross = (lat: 52.1, lon: 19.6);

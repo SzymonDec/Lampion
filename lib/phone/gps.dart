@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
-import 'spot.dart';
+import '../core/spot.dart';
 
 /// Why the phone can't give us a position.
 enum GpsProblem { off, notAllowed, notExact }
