@@ -1,10 +1,11 @@
 import 'dart:math';
 
-/// What a spot is. Only flags are hung.
-enum Kind { flag, start, finish, bend }
+/// What a spot is. Only flags are hung. [other] is something that only a newer
+/// Lampion knows.
+enum Kind { flag, start, finish, bend, other }
 
-/// How far the work on a spot has got.
-enum Status { planned, hung, collected }
+/// How far the work on a spot has got. [other] is again for a newer Lampion.
+enum Status { planned, hung, collected, other }
 
 /// A position on the ground.
 typedef Place = ({double lat, double lon});
@@ -64,6 +65,15 @@ class Spot {
     (final lat?, final lon?) => (lat: lat, lon: lon),
     _ => (lat: lat, lon: lon),
   };
+
+  /// How the files say it. For [Kind.other] and [Status.other] this is the word
+  /// that we don't know, so that it goes back as it came.
+  String get kindText => kind == Kind.other ? extra['kind']! : kind.name;
+  String get statusText =>
+      status == Status.other ? extra['status']! : status.name;
+
+  /// True if a newer Lampion is needed to show this spot.
+  bool get isUnknown => kind == Kind.other || status == Status.other;
 
   /// True if this flag was added on a phone, and not planned on the laptop.
   bool get isNew => _newName.hasMatch(name);

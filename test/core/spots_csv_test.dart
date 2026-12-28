@@ -122,8 +122,6 @@ void main() {
     expectProblem('name,lat,lon\nS1,19.6,52.1', 'outside Poland');
     expectProblem('name,lat,lon\nS1,52.1,19.6,oops', 'has no name');
     expectProblem('name,lat,lon\n"S1,52.1,19.6', 'never closed');
-    expectProblem('name,lat,lon,kind\nS1,52.1,19.6,tree', "kind 'tree'");
-    expectProblem('name,lat,lon,status\nS1,52.1,19.6,lost', "status 'lost'");
     expectProblem(
       'name,lat,lon\nS1,52.1,19.6\ns1,52.1,19.7',
       'Line 3: the name s1 is used twice',
@@ -183,6 +181,19 @@ void main() {
     expect(cleanFileName(' jakuza: E1/kuba.CSV '), 'jakuza-E1-kuba');
   });
 
+  test('keeps what only a newer Lampion knows', () {
+    final spots = read(
+      'name,lat,lon,kind,status\n'
+      '1,52.1,19.6,water,\n2,52.1,19.6,flag,checked\n3,52.1,19.6,flag,hung\n',
+    ).spots;
+    expect([for (final s in spots) s.isUnknown], [true, true, false]);
+    final again = readSpots(writeSpots(spots)).spots;
+    expect(
+      [for (final s in again) (s.kindText, s.statusText)],
+      [('water', 'planned'), ('flag', 'checked'), ('flag', 'hung')],
+    );
+  });
+
   test('says exactly what is wrong in the list', () {
     const start = 'id,name,lat,lon,kind,status,moved_lat,moved_lon,\n';
     for (final (file, problem) in [
@@ -204,14 +215,6 @@ void main() {
       (
         '${start}a,1,52.1,19.6,,,52.1',
         'Line 2: only one of moved_lat and moved_lon is filled in.',
-      ),
-      (
-        '${start}a,1,52.1,19.6,tower',
-        "Line 2: unknown kind 'tower'. Use flag, start, finish or bend.",
-      ),
-      (
-        '${start}a,1,52.1,19.6,,lost',
-        "Line 2: unknown status 'lost'. Use planned, hung or collected.",
       ),
       (
         '${start}a,1,52.1,19.6\na,2,52.1,19.6',

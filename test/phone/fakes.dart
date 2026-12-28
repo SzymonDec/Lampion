@@ -4,10 +4,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:lampion/phone/camera.dart';
+import 'package:lampion/core/changes.dart';
 import 'package:lampion/core/event_map.dart';
 import 'package:lampion/phone/gps.dart';
 import 'package:lampion/phone/inbox.dart';
 import 'package:lampion/core/merge.dart';
+import 'package:lampion/phone/safety_copy.dart';
 import 'package:lampion/phone/sender.dart';
 import 'package:lampion/core/spot.dart';
 import 'package:lampion/phone/spot_store.dart';
@@ -39,13 +41,30 @@ class FakeStore implements SpotStore {
   Future<List<Spot>> load() async =>
       loadFails ? throw Exception('broken') : saved;
 
+  /// True if the next list is older than the one on the phone.
+  bool isOld = false;
+  String eventId = '';
+
+  /// The log of the open event. Empty if it has none.
+  String log = '';
+
+  @override
+  Future<SavedLog> loadLog(int event, String name) async =>
+      (eventId: eventId, log: log, changes: const <Change>[]);
+
   /// The events that are not open.
   List<({List<Spot> spots, SavedMap? map})> others = [];
   String? sent;
 
   @override
-  Future<SavedList> saveList(List<Spot> spots) async {
+  Future<SavedList> saveList(
+    List<Spot> spots, {
+    String eventId = '',
+    Map<String, int>? seen,
+  }) async {
     _save();
+    if (isOld) return (merged: null, another: false);
+    this.eventId = eventId;
     final ids = {for (final s in spots) s.id};
     final another = saved.isNotEmpty && !saved.any((s) => ids.contains(s.id));
     if (another) {
@@ -64,6 +83,7 @@ class FakeStore implements SpotStore {
     if (saved.isNotEmpty || map != null || unreadable > 0)
       (
         id: 0,
+        eventId: eventId,
         name: map?.map.name ?? '',
         spots: saved,
         unreadable: unreadable,
@@ -73,6 +93,7 @@ class FakeStore implements SpotStore {
     for (final (i, event) in others.indexed)
       (
         id: i + 1,
+        eventId: '',
         name: event.map?.map.name ?? '',
         spots: event.spots,
         unreadable: 0,
@@ -193,7 +214,11 @@ class FakeStore implements SpotStore {
       mapFails ? throw Exception('broken') : map;
 
   @override
-  Future<void> saveMap(EventMap newMap, Uint8List jpeg) async {
+  Future<void> saveMap(
+    EventMap newMap,
+    Uint8List jpeg, {
+    String eventId = '',
+  }) async {
     _save();
     map = (map: newMap, picture: File('${newMap.name}.jpg'));
     mapFails = false;
@@ -305,3 +330,12 @@ final onePixel = base64Decode(
 
 /// The example map, which is a made-up place.
 final exampleMap = readMap(File('examples/phone-map.json').readAsBytesSync());
+
+/// Keeps the copies here instead of on the phone.
+class FakeCopy extends SafetyCopy {
+  final files = <String, String>{};
+
+  @override
+  Future<void> keep(String name, Uint8List contents) async =>
+      files[name] = utf8.decode(contents);
+}

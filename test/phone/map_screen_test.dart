@@ -28,6 +28,7 @@ void main() {
   late List<Uint8List> files;
   late FakeSender sender;
   late FakeInbox inbox;
+  late FakeCopy copy;
 
   setUp(() {
     store = FakeStore();
@@ -35,6 +36,7 @@ void main() {
     files = [];
     sender = FakeSender();
     inbox = FakeInbox();
+    copy = FakeCopy();
   });
 
   Future<void> showScreen(WidgetTester tester) async {
@@ -48,6 +50,7 @@ void main() {
           camera: FakeCamera(),
           sender: sender,
           inbox: inbox,
+          safetyCopy: copy,
           pickFiles: () async => files,
           readMapFile: (bytes) async => readMap(bytes),
         ),
@@ -107,6 +110,48 @@ void main() {
       .single;
 
   group('opening files', () {
+    /// The file for phones, with the list in it.
+    List<int> forPhones(String list) => utf8.encode(
+      jsonEncode({
+        ...jsonDecode(utf8.decode(mapFile)) as Map<String, dynamic>,
+        'spots': list,
+        'event': 'jakuza',
+        'seen': <String, int>{},
+      }),
+    );
+
+    testWidgets('an older file changes nothing, not even the map', (
+      tester,
+    ) async {
+      await showExample(tester);
+      final before = store.map;
+      store.isOld = true;
+      inbox.arrive(forPhones(utf8.decode(listFile)));
+      await tester.pumpAndSettle();
+      expect(find.text('This file is old'), findsOneWidget);
+      expect(store.map, before);
+    });
+
+    testWidgets('a kind that is unknown is kept, and I hear about it', (
+      tester,
+    ) async {
+      final list = utf8.decode(listFile).replaceFirst('flag', 'water');
+      await openFiles(tester, [forPhones(list)]);
+      expect(find.text('Something is not shown'), findsOneWidget);
+      expect(find.textContaining('1 place on this list is'), findsOneWidget);
+      await tap(tester, 'OK');
+      expect(find.text('Hung: 0 of 4'), findsOneWidget);
+      expect(store.saved, hasLength(7));
+    });
+
+    testWidgets('an event without flags is opened with its map', (
+      tester,
+    ) async {
+      await openFiles(tester, [forPhones('id,name,lat,lon\n')]);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(store.map, isNotNull);
+    });
+
     testWidgets('opens the list and the map together', (tester) async {
       await openFiles(tester, [listFile, mapFile]);
       expect(store.saved, hasLength(7));
@@ -469,6 +514,29 @@ void main() {
       await tester.enterText(find.byType(TextField), name);
       await tester.pump();
     }
+
+    testWidgets('always keeps a second copy on the phone', (tester) async {
+      await showExample(tester);
+      expect(copy.files.keys, ['example-map-copy-0.csv']);
+      final spots = readSpots(utf8.encode(copy.files.values.single)).spots;
+      expect(spots, hasLength(store.saved.length));
+      expect(copy.files.values.single, isNot(contains('changes')));
+    });
+
+    testWidgets('has the log of this phone, for an event with a log', (
+      tester,
+    ) async {
+      store
+        ..eventId = 'jakuza'
+        ..log = '0123456789ab';
+      await showExample(tester);
+      await tap(tester, 'Send');
+      await typeName(tester, 'Kuba');
+      await sendNow(tester);
+      final rows = utf8.decode(sender.file!).split('\n');
+      expect(rows[0].trim(), endsWith('sent_from,event_id,changes'));
+      expect(rows[1].trim(), endsWith('0123456789ab,jakuza,[]'));
+    });
 
     testWidgets('shares the whole list and remembers my name', (tester) async {
       await showExample(tester);

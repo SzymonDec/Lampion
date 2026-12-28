@@ -242,12 +242,25 @@ void main() {
       });
       File('${folder.path}/map-1.jpg').writeAsBytesSync([9]);
     }
+    if (version >= 6) {
+      await db.execute(
+        'CREATE TABLE events (id INTEGER PRIMARY KEY, '
+        'opened INTEGER NOT NULL, sent TEXT NOT NULL)',
+      );
+      await db.insert('events', {'id': 1, 'opened': 1, 'sent': ''});
+      for (final table in ['spots', 'map']) {
+        await db.execute(
+          'ALTER TABLE $table ADD COLUMN event INTEGER NOT NULL DEFAULT 1',
+        );
+      }
+      await db.update('drafts', {'key': 'new 1'});
+    }
     await db.setVersion(version);
     await db.close();
     store = openStore();
   }
 
-  for (final version in [1, 2, 3, 4, 5]) {
+  for (final version in [1, 2, 3, 4, 5, 6]) {
     test('keeps what version $version of the database had', () async {
       await store.load();
       await saveWithOldApp(version: version);
@@ -503,7 +516,7 @@ void main() {
         [start],
       ]) {
         final (:merged, :another) = await store.saveList(plan);
-        expect(merged.removed, isEmpty);
+        expect(merged!.removed, isEmpty);
         expect((merged.added, another), (0, false));
         expect(await rowOf(hungFlag.id), before);
         expect((await store.events()).single.unreadable, 1);

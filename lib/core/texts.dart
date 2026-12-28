@@ -29,6 +29,14 @@ abstract final class Texts {
   static const opening = 'Opening...';
   static const fileProblem = 'This file can\'t be used';
   static const notSaved = 'The file was NOT loaded';
+  static const olderList = 'This file is old';
+  static const olderListText =
+      'The phone has a newer list already. Nothing was changed.';
+  static const newerNeeded = 'Something is not shown';
+  static String newerNeededText(int count) =>
+      '${count == 1 ? '1 place on this list is' : '$count places on this list are'} '
+      'of a kind that this Lampion does not know. Nothing is lost, but you '
+      "can't see it here. You need a newer Lampion.";
   static const notALampionFile =
       'This is not a Lampion file. Ask for it again.';
   static const noFlagsInFile = 'There are no flags in this file.';
@@ -46,10 +54,6 @@ abstract final class Texts {
   static const outsidePoland =
       'this position is outside Poland. Are lat and lon swapped?';
   static const halfMoved = 'only one of moved_lat and moved_lon is filled in.';
-  static String unknownKind(String kind) =>
-      "unknown kind '$kind'. Use flag, start, finish or bend.";
-  static String unknownStatus(String status) =>
-      "unknown status '$status'. Use planned, hung or collected.";
   static String columnTwice(String column) =>
       'There are two columns called $column.';
   static const quoteNotClosed = 'a quote (") is never closed.';

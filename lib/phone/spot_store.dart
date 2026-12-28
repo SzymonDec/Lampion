@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../core/changes.dart';
 import '../core/event_map.dart';
 import '../core/merge.dart';
 import '../core/spot.dart';
@@ -23,9 +24,11 @@ typedef SavedMap = ({EventMap map, File picture});
 
 /// One event on this phone. [isSent] is true if nothing has changed since the
 /// list was sent, or since it was opened. [unreadable] is how many flags are
-/// saved but can't be shown.
+/// saved but can't be shown. [eventId] is its permanent id from the laptop, or
+/// empty if no file has told us.
 typedef SavedEvent = ({
   int id,
+  String eventId,
   String name,
   List<Spot> spots,
   int unreadable,
@@ -34,8 +37,13 @@ typedef SavedEvent = ({
 });
 
 /// What happened to a list from a file: [merged] with the event it belongs
-/// to, and if that is [another] event than the one that was open.
-typedef SavedList = ({Merged merged, bool another});
+/// to, and if that is [another] event than the one that was open. [merged] is
+/// null if the list is older than what we have. Then nothing was changed.
+typedef SavedList = ({Merged? merged, bool another});
+
+/// What the laptop needs from this phone: the name of its [log], and every
+/// change. Empty if this event has no log, see [SpotStore.saveList].
+typedef SavedLog = ({String eventId, String log, List<Change> changes});
 
 /// Android can't read a row of more than 2 MB. Our photos are far smaller.
 const maxPhotoBytes = 1500000;
@@ -69,7 +77,7 @@ class SpotStore {
     return _databases.openDatabase(
       _path,
       options: OpenDatabaseOptions(
-        version: 6,
+        version: 7,
         // Wait until each change is really written, in case the battery dies.
         onConfigure: (db) => db.execute('PRAGMA synchronous = FULL'),
         onCreate: (db, _) async {
@@ -79,16 +87,18 @@ class SpotStore {
           await _addHistory(db);
           await _addDrafts(db);
           await _addEvents(db);
+          await _addChanges(db);
         },
         // Version 1 had no photos, version 2 no map, version 3 no history,
-        // version 4 no drafts and version 5 only one event. The list and the
-        // photos stay as they are.
+        // version 4 no drafts, version 5 only one event and version 6 no
+        // changes. The list and the photos stay as they are.
         onUpgrade: (db, old, _) async {
           if (old < 2) await _createPhotos(db);
           if (old < 3) await _addMap(db);
           if (old < 4) await _addHistory(db);
           if (old < 5) await _addDrafts(db);
           if (old < 6) await _addEvents(db);
+          if (old < 7) await _addChanges(db);
         },
       ),
     );
@@ -154,9 +164,18 @@ class SpotStore {
 
   /// Saves a list from a file. Either every spot is saved, or none.
   ///
-  /// The hidden ids tell which event it belongs to. That event is updated and
-  /// opened. If no event knows any of these ids, this is a new event.
-  Future<SavedList> saveList(List<Spot> plan) async {
+  /// The hidden ids tell which event it belongs to, or [eventId] if all flags
+  /// are new. That event is updated and opened. If no event knows any of them,
+  /// this is a new event.
+  ///
+  /// [seen] says which changes are in the list, see docs/event-format.md. With
+  /// the first such list this phone starts to write down its own changes. If
+  /// [seen] is null, the file is older, and we compare the lists.
+  Future<SavedList> saveList(
+    List<Spot> plan, {
+    String eventId = '',
+    Map<String, int>? seen,
+  }) async {
     final db = await _database;
     return db.transaction((action) async {
       final ids = {for (final spot in plan) spot.id};
@@ -166,6 +185,14 @@ class SpotStore {
           if (ids.contains(row['id'])) row['event'] as int,
       };
       if (known.length > 1) throw const SpotsFileException(Texts.twoEvents);
+      if (known.isEmpty && eventId.isNotEmpty) {
+        final same = await action.query(
+          'events',
+          where: 'event_id = ?',
+          whereArgs: [eventId],
+        );
+        known.addAll([for (final row in same) row['id'] as int]);
+      }
 
       final before = await _openEvent(action);
       final isEmpty = !rows.any((row) => row['event'] == before);
@@ -193,7 +220,20 @@ class SpotStore {
       for (final id in ids.where(unreadable.contains)) {
         await _change(action, id, {'hidden': 0});
       }
-      final wasSent = old.isEmpty || await _isSent(action, event);
+      final about = await _about(action, event);
+      final log = about['log'] as String;
+      final goesOn = seen != null && log != '' && about['event_id'] == eventId;
+      if (goesOn && isOlder(seen, _seen(about))) {
+        return (merged: null, another: event != before);
+      }
+
+      final waiting = goesOn
+          ? waitingParts(await _changes(action, event), seen[log] ?? 0)
+          : null;
+      final wasSent =
+          old.isEmpty ||
+          (waiting?.isEmpty ?? false) || // the laptop has it all
+          await _isSent(action, event);
       final merged = mergeLists(
         [
           for (final row in old)
@@ -204,6 +244,7 @@ class SpotStore {
           for (final spot in plan)
             if (!unreadable.contains(spot.id)) spot,
         ],
+        waiting: waiting,
       );
       final oldById = {for (final row in old) row['id']: row};
       for (final spot in merged.spots) {
@@ -219,6 +260,36 @@ class SpotStore {
       for (final spot in merged.removed) {
         await _hide(action, spot);
       }
+
+      if (seen != null) {
+        await action.update(
+          'events',
+          {
+            'event_id': eventId,
+            'seen': jsonEncode(seen),
+            if (!goesOn) 'log': newLog(),
+          },
+          where: 'id = ?',
+          whereArgs: [event],
+        );
+      }
+      if (!goesOn) {
+        final planned = {for (final spot in plan) spot.id: spot};
+        if (seen != null) {
+          // The log starts here, with what this list doesn't have.
+          await action.delete(
+            'changes',
+            where: 'event = ?',
+            whereArgs: [event],
+          );
+        }
+        await _writeChange(action, event, {
+          for (final spot in merged.spots)
+            ...seen != null
+                ? difference(planned[spot.id], spot)
+                : _brought(oldById[spot.id], spot),
+        });
+      }
       if (wasSent) {
         await _setSent(
           action,
@@ -228,6 +299,14 @@ class SpotStore {
       }
       return (merged: merged, another: event != before);
     });
+  }
+
+  /// What a list without `seen`, for example from another phone, has brought
+  /// for one [spot]: a new flag, or who has hung it. The laptop may not know.
+  Map<String, Object?> _brought(Map<String, Object?>? row, Spot spot) {
+    if (row == null || row['hidden'] != 0) return difference(null, spot);
+    return difference(_fromRow(row), spot)
+      ..removeWhere((part, _) => part != partName(spot.id, hungPart));
   }
 
   Future<void> _change(
@@ -262,6 +341,8 @@ class SpotStore {
       if (!identical(after, before)) {
         await _writeHistory(action, before);
         await _change(action, id, _toRow(after));
+        final event = rows.single['event'] as int;
+        await _writeChange(action, event, difference(before, after));
       }
       if (removePhoto) await _movePhotoToHistory(action, id);
       if (removeDraft != null) await _deleteDraft(action, removeDraft);
@@ -286,6 +367,7 @@ class SpotStore {
         nextNewName([for (final row in rows) '${row['name']}']),
       );
       await action.insert('spots', {..._toRow(flag), 'event': event});
+      await _writeChange(action, event, difference(null, flag));
       await _deleteDraft(action, newFlagDraft);
       return flag;
     });
@@ -300,7 +382,10 @@ class SpotStore {
         where: 'id = ?',
         whereArgs: [id],
       );
-      await _hide(action, _fromRow(rows.single));
+      final flag = _fromRow(rows.single);
+      await _hide(action, flag);
+      final event = rows.single['event'] as int;
+      await _writeChange(action, event, difference(flag, null));
     });
   }
 
@@ -315,6 +400,70 @@ class SpotStore {
         'changed_at': timeWithOffset(DateTime.now()),
         'before': jsonEncode(_toRow(before)),
       });
+
+  // ---------- What was done on this phone ----------
+
+  Future<Map<String, Object?>> _about(DatabaseExecutor db, int event) async =>
+      (await db.query('events', where: 'id = ?', whereArgs: [event])).single;
+
+  /// Which changes of every log the plan of this event has.
+  Map<String, int> _seen(Map<String, Object?> about) =>
+      (jsonDecode(about['seen'] as String) as Map).cast();
+
+  /// Adds a change at the end of the log. Always in the same action as the
+  /// change itself, so that one is never there without the other.
+  Future<void> _writeChange(
+    Transaction action,
+    int event,
+    Map<String, Object?> set,
+  ) async {
+    final about = await _about(action, event);
+    if (about['log'] == '' || set.isEmpty) return;
+    await action.insert('changes', {
+      'event': event,
+      'n': (await _changes(action, event)).length + 1,
+      'at': timeWithOffset(DateTime.now()),
+      'by_name': '',
+      'seen': jsonEncode({..._seen(about)}..remove(about['log'])),
+      'parts': jsonEncode(set),
+    });
+  }
+
+  Future<List<Change>> _changes(DatabaseExecutor db, int event) async => [
+    for (final row in await db.query(
+      'changes',
+      where: 'event = ?',
+      whereArgs: [event],
+      orderBy: 'n',
+    ))
+      (
+        n: row['n'] as int,
+        at: row['at'] as String,
+        by: row['by_name'] as String,
+        seen: _seen(row),
+        set: (jsonDecode(row['parts'] as String) as Map).cast(),
+      ),
+  ];
+
+  /// The log of an event. The changes that have no name yet get [name], and
+  /// keep it, because what was sent once never changes.
+  Future<SavedLog> loadLog(int event, String name) async {
+    final db = await _database;
+    return db.transaction((action) async {
+      await action.update(
+        'changes',
+        {'by_name': name},
+        where: "event = ? AND by_name = ''",
+        whereArgs: [event],
+      );
+      final about = await _about(action, event);
+      return (
+        eventId: about['event_id'] as String,
+        log: about['log'] as String,
+        changes: await _changes(action, event),
+      );
+    });
+  }
 
   /// What the user typed but didn't save yet, or null. [key] is the id of a
   /// flag, or [newFlagDraft].
@@ -440,8 +589,13 @@ class SpotStore {
   /// Saves a map instead of the old one. The flags don't change.
   ///
   /// The new picture is written completely before we switch to it. If the
-  /// phone stops halfway, the old map is still there.
-  Future<void> saveMap(EventMap map, Uint8List jpeg) async {
+  /// phone stops halfway, the old map is still there. An event that has no
+  /// [eventId] yet gets the one from this file.
+  Future<void> saveMap(
+    EventMap map,
+    Uint8List jpeg, {
+    String eventId = '',
+  }) async {
     final db = await _database;
     final name = 'map-${DateTime.now().microsecondsSinceEpoch}.jpg';
     await _nextToDatabase(db, name).writeAsBytes(jpeg, flush: true);
@@ -453,6 +607,12 @@ class SpotStore {
         'details': jsonEncode(map),
         'picture': name,
       });
+      await action.update(
+        'events',
+        {'event_id': eventId},
+        where: "id = ? AND event_id = ''",
+        whereArgs: [event],
+      );
     });
     await _deleteOldPictures(db);
   }
@@ -505,6 +665,7 @@ class SpotStore {
       if (spots.isEmpty && unreadable == 0 && map == null) continue;
       events.add((
         id: id,
+        eventId: row['event_id'] as String,
         name: map == null ? '' : _mapName(map),
         spots: spots,
         unreadable: unreadable,
@@ -531,6 +692,7 @@ class SpotStore {
       final id = empty.isEmpty
           ? await action.insert('events', {'opened': 0, 'sent': ''})
           : empty.single['id'] as int;
+      await action.update('events', _nothing, where: 'id = ?', whereArgs: [id]);
       await _setOpen(action, id);
     });
   }
@@ -580,13 +742,13 @@ class SpotStore {
         where: 'key = ?',
         whereArgs: ['$newFlagDraft $id'],
       );
-      for (final table in ['spots', 'map']) {
+      for (final table in ['spots', 'map', 'changes']) {
         await action.delete(table, where: 'event = ?', whereArgs: [id]);
       }
       // An empty event stays, so that there is always one to open.
       await action.update(
         'events',
-        {'opened': 0, 'sent': ''},
+        {'opened': 0, ..._nothing},
         where: 'id = ?',
         whereArgs: [id],
       );
@@ -596,6 +758,9 @@ class SpotStore {
 
   Future<void> close() async => (await _database).close();
 }
+
+/// An event that nobody has told us anything about.
+const _nothing = {'sent': '', 'event_id': '', 'log': '', 'seen': '{}'};
 
 Future<void> _createSpots(Database db) => db.execute('''
   CREATE TABLE spots (
@@ -680,6 +845,29 @@ Future<void> _addEvents(Database db) async {
     where: 'key = ?',
     whereArgs: [newFlagDraft],
   );
+}
+
+/// New in version 7: the permanent id of an event, and what was done on this
+/// phone. [log] is the name of that list of changes, and `seen` says which
+/// changes of the others the plan has.
+Future<void> _addChanges(Database db) async {
+  for (final column in [
+    "event_id TEXT NOT NULL DEFAULT ''",
+    "log TEXT NOT NULL DEFAULT ''",
+    "seen TEXT NOT NULL DEFAULT '{}'",
+  ]) {
+    await db.execute('ALTER TABLE events ADD COLUMN $column');
+  }
+  await db.execute('''
+    CREATE TABLE changes (
+      event INTEGER NOT NULL,
+      n INTEGER NOT NULL,
+      at TEXT NOT NULL,
+      by_name TEXT NOT NULL,
+      seen TEXT NOT NULL,
+      parts TEXT NOT NULL,
+      PRIMARY KEY (event, n)
+    )''');
 }
 
 Map<String, Object?> _toRow(Spot spot) => {

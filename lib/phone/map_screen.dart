@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -7,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'buttons.dart';
 import 'camera.dart';
 import 'dialogs.dart';
+import '../core/changes.dart';
 import '../core/event_map.dart';
 import 'events_screen.dart';
 import 'flag_screen.dart';
@@ -18,6 +20,7 @@ import 'move_screen.dart';
 import 'my_position.dart';
 import '../core/new_flag.dart';
 import 'new_flag_screen.dart';
+import 'safety_copy.dart';
 import 'send_dialog.dart';
 import 'sender.dart';
 import '../core/spot.dart';
@@ -44,6 +47,7 @@ class MapScreen extends StatefulWidget {
     this.camera = const Camera(),
     this.sender = const Sender(),
     this.inbox = const Inbox(),
+    this.safetyCopy = const SafetyCopy(),
     this.pickFiles = pickEventFiles,
     this.readMapFile = readMapInBackground,
   });
@@ -53,6 +57,7 @@ class MapScreen extends StatefulWidget {
   final Camera camera;
   final Sender sender;
   final Inbox inbox;
+  final SafetyCopy safetyCopy;
 
   /// Tests replace these two, because they can't use the phone's file window
   /// or work in the background.
@@ -71,6 +76,9 @@ class _MapScreenState extends State<MapScreen> {
   /// The event that is open now, or null if nothing is in it yet.
   SavedEvent? _event;
   bool _hasOthers = false;
+
+  /// What the last copy had in it, so that we don't write the same again.
+  String _copied = '';
 
   /// The events whose unreadable flags the user knows about.
   final _told = <int>{};
@@ -143,6 +151,7 @@ class _MapScreenState extends State<MapScreen> {
         _event = events.where((e) => e.isOpen).firstOrNull;
         _hasOthers = events.any((e) => !e.isOpen);
       });
+      if (_event case final event?) unawaited(_copy(event));
     } catch (e) {
       debugPrint('Could not read the saved list: $e');
       if (mounted) setState(() => _listFailed = true);
@@ -278,23 +287,28 @@ class _MapScreenState extends State<MapScreen> {
     final loaded = <FileKind>{};
     try {
       final maps = <MapFile>[];
-      final lists = <Uint8List>[];
+      // Each list, and the map file it was in.
+      final lists = <(Uint8List, MapFile?)>[];
       for (final bytes in await getFiles()) {
         if (!looksLikeMap(bytes)) {
-          lists.add(bytes);
+          lists.add((bytes, null));
           continue;
         }
         await _openFile(messages, () async {
           final file = await widget.readMapFile(bytes);
           maps.add(file);
-          if (file.list case final list?) lists.add(list);
+          if (file.list case final list?) lists.add((list, file));
         });
       }
       // The lists come first, because a list says which event it is.
       var listsAreGood = true;
-      for (final bytes in lists) {
+      for (final (bytes, from) in lists) {
         if (!await _openFile(messages, () async {
-          if (await _openListFile(bytes, messages)) loaded.add(FileKind.flags);
+          if (await _openListFile(bytes, from, messages)) {
+            loaded.add(FileKind.flags);
+          } else {
+            maps.remove(from); // it is as old as its list
+          }
         })) {
           listsAreGood = false;
         }
@@ -373,8 +387,13 @@ class _MapScreenState extends State<MapScreen> {
     return answer;
   }
 
-  /// False if the user doesn't want this list after all.
-  Future<bool> _openListFile(Uint8List bytes, List<_Message> messages) async {
+  /// False if the user doesn't want this list after all, or if it is too old.
+  /// [from] is the map file that the list was in.
+  Future<bool> _openListFile(
+    Uint8List bytes,
+    MapFile? from,
+    List<_Message> messages,
+  ) async {
     final file = readSpots(bytes);
     if (file.sentBy.isNotEmpty) {
       final sure = await _askAboutFile(
@@ -385,13 +404,25 @@ class _MapScreenState extends State<MapScreen> {
       if (!sure) return false;
     }
     final hadFlags = _flags.isNotEmpty;
-    final (:merged, :another) = await widget.store.saveList(file.spots);
+    final (:merged, :another) = await widget.store.saveList(
+      file.spots,
+      eventId: from?.eventId ?? file.eventId,
+      seen: from?.seen,
+    );
     await _loadEvent();
     if (file.newIds > 0) {
       messages.add((Texts.newIds, Texts.newIdsText));
     }
     if (another && hadFlags) {
       messages.add((Texts.otherEvent, Texts.otherEventText));
+    }
+    if (merged == null) {
+      messages.add((Texts.olderList, Texts.olderListText));
+      return false;
+    }
+    final unknown = file.spots.where((s) => s.isUnknown).length;
+    if (unknown > 0) {
+      messages.add((Texts.newerNeeded, Texts.newerNeededText(unknown)));
     }
     final (:spots, :added, :removed, :movedByBoth) = merged;
     final hasNew = added > 0 && added < spots.length;
@@ -402,7 +433,7 @@ class _MapScreenState extends State<MapScreen> {
       ));
     }
     // The map may have been opened before the list.
-    if (_map case final map? when !_isRightMap(map.map)) {
+    if (_map case final map? when from == null && !_isRightMap(map.map)) {
       messages.add((Texts.wrongMap, Texts.wrongMapText));
     }
     return true;
@@ -410,11 +441,15 @@ class _MapScreenState extends State<MapScreen> {
 
   /// False if the user doesn't want this map after all.
   Future<bool> _openMapFile(MapFile file) async {
-    if (!_isRightMap(file.map)) {
-      // Never put the map of one event under the flags of another one.
-      final other = (await widget.store.events())
-          .where((e) => !e.isOpen && _shows(file.map, flagsOf(e.spots)))
-          .firstOrNull;
+    final id = file.eventId;
+    final isOurs = id.isNotEmpty && id == _event?.eventId;
+    if (!isOurs && !_isRightMap(file.map)) {
+      // Never put the map of one event under the flags of another one. The id
+      // says which event it is. An older file has none, so we look at the place.
+      final others = (await widget.store.events()).where((e) => !e.isOpen);
+      final other =
+          others.where((e) => id.isNotEmpty && e.eventId == id).firstOrNull ??
+          others.where((e) => _shows(file.map, flagsOf(e.spots))).firstOrNull;
       final sure = await _askAboutFile(
         title: Texts.anotherMap,
         text: other == null
@@ -428,7 +463,7 @@ class _MapScreenState extends State<MapScreen> {
           : await widget.store.openEvent(other.id);
       await _loadEvent();
     }
-    await widget.store.saveMap(file.map, file.jpeg);
+    await widget.store.saveMap(file.map, file.jpeg, eventId: id);
     await _loadMap();
     return true;
   }
@@ -464,18 +499,10 @@ class _MapScreenState extends State<MapScreen> {
       if (choice == null) return;
       final me = {'name': choice.name, 'phone': '${last?['phone'] ?? newId()}'};
       await widget.store.saveDraft(senderDraft, me);
-      final map = cleanFileName(_map?.map.name ?? '');
-      final event = map.isEmpty ? Texts.flagsFile : map;
-      final name = '$event-${cleanFileName(choice.name)}.csv';
-      final spots = await widget.store.load();
-      final file = writeSpots(
-        spots,
-        sent: {
-          'sent_by': choice.name,
-          'sent_at': timeWithOffset(DateTime.now()),
-          'sent_from': me['phone']!,
-        },
-      );
+      final event = (await widget.store.events()).firstWhere((e) => e.isOpen);
+      final spots = event.spots;
+      final name = '${_fileName(event)}-${cleanFileName(choice.name)}.csv';
+      final file = await _listToSend(event, choice.name, me['phone']!);
       final sent = choice.share
           ? await widget.sender.share(name, file)
           : await widget.sender.save(name, file);
@@ -492,6 +519,51 @@ class _MapScreenState extends State<MapScreen> {
       }
     } catch (e) {
       await _showMessage(Texts.notSent, Texts.tryAgain(e));
+    }
+  }
+
+  String _fileName(SavedEvent event) {
+    final name = cleanFileName(event.name);
+    return name.isEmpty ? Texts.flagsFile : name;
+  }
+
+  /// The list as the laptop needs it, see docs/event-format.md.
+  Future<Uint8List> _listToSend(
+    SavedEvent event,
+    String name,
+    String phone,
+  ) async {
+    final (:eventId, :log, :changes) = await widget.store.loadLog(
+      event.id,
+      name,
+    );
+    return writeSpots(
+      event.spots,
+      sent: {
+        'sent_by': name,
+        'sent_at': timeWithOffset(DateTime.now()),
+        'sent_from': log.isEmpty ? phone : log,
+        if (eventId.isNotEmpty) 'event_id': eventId,
+      },
+      changes: log.isEmpty ? null : changesInRows(changes, event.spots.length),
+    );
+  }
+
+  /// Keeps a second copy of the list outside the app, after every change.
+  Future<void> _copy(SavedEvent event) async {
+    try {
+      final list = '${event.id} ${utf8.decode(writeSpots(event.spots))}';
+      if (event.spots.isEmpty || list == _copied) return;
+      _copied = list;
+      final me = await widget.store.loadDraft(senderDraft);
+      // Without a name there is no log in it: what was sent never changes.
+      final file = me == null
+          ? writeSpots(event.spots)
+          : await _listToSend(event, '${me['name']}', '${me['phone']}');
+      final name = '${_fileName(event)}-copy-${event.id}.csv';
+      await widget.safetyCopy.keep(name, file);
+    } catch (e) {
+      debugPrint('Could not make the copy: $e');
     }
   }
 

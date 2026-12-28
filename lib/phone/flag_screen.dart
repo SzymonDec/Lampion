@@ -413,6 +413,7 @@ class _FlagScreenState extends State<FlagScreen> {
         Status.planned => Texts.planned,
         Status.hung => Texts.isHung,
         Status.collected => Texts.collected,
+        Status.other => _flag.statusText, // such a flag has no page yet
       },
       if (fix != null) Texts.away(metresBetween(fix.lat, fix.lon, lat, lon)),
       if (_flag.movedLat != null) Texts.fromPlan(_metresFromPlan),

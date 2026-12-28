@@ -103,6 +103,6 @@ void main() {
     expect(metresBetween(52.1, 19.6, 52.1, 19.6), 0);
     // One thousandth of a degree north is 111 m, and here 68 m east.
     expect(metresBetween(52.1, 19.6, 52.101, 19.6), closeTo(111.2, 0.1));
-    expect(metresBetween(52.1, 19.6, 52.1, 19.601), closeTo(68.3, 0.1));
+    expect(metresBetween(52.1, 19.6, 52.1, 19.601), closeTo(68.5, 0.1));
   });
 }

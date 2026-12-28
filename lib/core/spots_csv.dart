@@ -23,9 +23,16 @@ const spotColumns = [
   'moved_lon',
 ];
 
-/// Who sent a list, when, and from which phone. Only in a list from a phone,
-/// because apps such as WhatsApp may give the file another name.
-const sentColumns = ['sent_by', 'sent_at', 'sent_from'];
+/// Who sent a list, when, from which phone, of which event, and what was
+/// changed there. Only in a list from a phone. See docs/event-format.md.
+const sentColumns = [
+  'sent_by',
+  'sent_at',
+  'sent_from',
+  'event_id',
+  changesColumn,
+];
+const changesColumn = 'changes';
 
 /// Something is wrong with the file. The message is written for the user.
 class SpotsFileException implements Exception {
@@ -38,8 +45,13 @@ class SpotsFileException implements Exception {
 }
 
 /// The spots from a file, and how many of them had no id and got a new one.
-/// [sentBy] is empty, unless another phone sent this list.
-typedef SpotsFile = ({List<Spot> spots, int newIds, String sentBy});
+/// [sentBy] and [eventId] are empty, unless a phone sent this list.
+typedef SpotsFile = ({
+  List<Spot> spots,
+  int newIds,
+  String sentBy,
+  String eventId,
+});
 
 /// Reads the contents of spots.csv.
 ///
@@ -57,6 +69,7 @@ SpotsFile readSpots(List<int> bytes) {
   final ids = <String>{};
   var newIds = 0;
   var sentBy = '';
+  var eventId = '';
 
   for (final row in rows.skip(1)) {
     Never fail(String problem) => throw SpotsFileException(
@@ -85,6 +98,7 @@ SpotsFile readSpots(List<int> bytes) {
     }
 
     sentBy = text('sent_by');
+    eventId = text('event_id');
     final name = text('name');
     if (name.isEmpty) fail(Texts.spotWithoutName);
     if (!names.add(name.toUpperCase())) fail(Texts.nameTwice(name));
@@ -102,21 +116,16 @@ SpotsFile readSpots(List<int> bytes) {
       fail(Texts.halfMoved);
     }
 
+    // An unknown word comes from a newer Lampion. We keep it.
     final kindText = text('kind').toLowerCase();
     final kind = kindText.isEmpty
         ? Kind.flag
-        : Kind.values.asNameMap()[kindText];
-    if (kind == null) {
-      fail(Texts.unknownKind(kindText));
-    }
+        : Kind.values.asNameMap()[kindText] ?? Kind.other;
 
     final statusText = text('status').toLowerCase();
     final status = statusText.isEmpty
         ? Status.planned
-        : Status.values.asNameMap()[statusText];
-    if (status == null) {
-      fail(Texts.unknownStatus(statusText));
-    }
+        : Status.values.asNameMap()[statusText] ?? Status.other;
 
     var id = text('id');
     if (id.isEmpty) {
@@ -143,6 +152,8 @@ SpotsFile readSpots(List<int> bytes) {
         movedLat: movedLat,
         movedLon: movedLon,
         extra: {
+          if (kind == Kind.other) 'kind': kindText,
+          if (status == Status.other) 'status': statusText,
           for (final MapEntry(:key, :value) in values.entries)
             if (!spotColumns.contains(key) && !sentColumns.contains(key))
               key: value,
@@ -154,29 +165,36 @@ SpotsFile readSpots(List<int> bytes) {
   if (spots.isEmpty) {
     throw const SpotsFileException(Texts.noFlagsInFile);
   }
-  return (spots: spots, newIds: newIds, sentBy: sentBy);
+  return (spots: spots, newIds: newIds, sentBy: sentBy, eventId: eventId);
 }
 
 /// Writes a list that the laptop and Excel can read. Every column that came
 /// with the list is in it, also those that Lampion doesn't know. [sent] has
-/// the values of [sentColumns] if the list goes to the laptop.
-Uint8List writeSpots(List<Spot> spots, {Map<String, String> sent = const {}}) {
+/// the values of [sentColumns] if the list goes to the laptop, and [changes]
+/// has a cell with changes for each row.
+Uint8List writeSpots(
+  List<Spot> spots, {
+  Map<String, String> sent = const {},
+  List<String>? changes,
+}) {
   final columns = {
     ...spotColumns,
     for (final s in spots) ...s.extra.keys,
     ...sent.keys,
+    if (changes != null) changesColumn,
   };
   final text = StringBuffer('\uFEFF')..writeln(columns.map(_cell).join(','));
-  for (final spot in spots) {
+  for (final (row, spot) in spots.indexed) {
     final values = {
       ...spot.extra,
       ...sent,
+      changesColumn: changes?[row],
       'id': spot.id,
       'name': spot.name,
       'code': spot.code,
-      'kind': spot.kind.name,
+      'kind': spot.kindText,
       'person': spot.person,
-      'status': spot.status.name,
+      'status': spot.statusText,
       'lat': spot.lat,
       'lon': spot.lon,
       'note': spot.note,

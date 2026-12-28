@@ -7,7 +7,7 @@ import '../core/texts.dart';
 /// Only the flags: start, finish and bends are not hung.
 List<Spot> flagsOf(List<Spot> spots) => [
   for (final spot in spots)
-    if (spot.kind == Kind.flag) spot,
+    if (spot.kind == Kind.flag && !spot.isUnknown) spot,
 ];
 
 /// Where the courses begin and end. They are shown, but never hung.

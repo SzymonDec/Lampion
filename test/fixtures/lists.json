@@ -397,12 +397,6 @@
   "spots": null
  },
  {
-  "about": "an unknown kind",
-  "encoding": "utf-8",
-  "text": "name,lat,lon,kind\n1,52.1,19.6,tree\n",
-  "spots": null
- },
- {
   "about": "a quote that is never closed",
   "encoding": "utf-8",
   "text": "name,lat,lon,note\n1,52.1,19.6,\"big tree\n2,52.1,19.7,\n",

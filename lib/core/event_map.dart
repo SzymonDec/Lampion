@@ -118,8 +118,16 @@ class EventMap {
 }
 
 /// The contents of a map file: the numbers, and the picture as a JPEG. The
-/// laptop also puts the list of flags in it, as the text of spots.csv.
-typedef MapFile = ({EventMap map, Uint8List jpeg, Uint8List? list});
+/// laptop also puts the list of flags in it, as the text of spots.csv, the id of
+/// the event, and which changes are [seen] in that list. Older files don't have
+/// them: then the id is empty and [seen] is null. See docs/event-format.md.
+typedef MapFile = ({
+  EventMap map,
+  Uint8List jpeg,
+  Uint8List? list,
+  String eventId,
+  Map<String, int>? seen,
+});
 
 /// True if these bytes look like phone-map.json and not like a list. We look
 /// at the contents, because a file may get another name on its way.
@@ -161,11 +169,21 @@ MapFile readMap(List<int> bytes) {
   if (jpeg.length < 2 || jpeg[0] != 0xFF || jpeg[1] != 0xD8) {
     throw const MapFileException(Texts.mapDamaged);
   }
-  final list = json['spots'];
+  final (list, id, seen) = (json['spots'], json['event'], json['seen']);
   return (
     map: map,
     jpeg: jpeg,
-    list: list is String ? utf8.encode(list) : null,
+    // Only the names of the columns: this event has no flags yet.
+    list: list is String && list.trim().contains('\n')
+        ? utf8.encode(list)
+        : null,
+    eventId: id is String ? id : '',
+    seen: seen is Map
+        ? {
+            for (final MapEntry(:key, :value) in seen.entries)
+              if (value is int) '$key': value,
+          }
+        : null,
   );
 }
 

@@ -65,7 +65,6 @@ LISTS = [  # what is special, and the text of spots.csv
     ("lat and lon are swapped", "name,lat,lon\n1,19.6,52.1\n"),
     ("the same name twice", "name,lat,lon\nżaba,52.1,19.6\nŻABA,52.1,19.7\n"),
     ("the same id twice", "id,name,lat,lon\ns1,1,52.1,19.6\ns1,2,52.1,19.7\n"),
-    ("an unknown kind", "name,lat,lon,kind\n1,52.1,19.6,tree\n"),
     ("a quote that is never closed", 'name,lat,lon,note\n1,52.1,19.6,"big tree\n2,52.1,19.7,\n'),
     ("not UTF-8", "name,lat,lon,note\n1,52.1,19.6,bród\n", "latin1"),
 ]

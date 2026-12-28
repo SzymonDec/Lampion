@@ -37,7 +37,7 @@ String partName(String id, String part) => 'spot/$id/$part';
 Map<String, Object?> partsOf(Spot spot) => {
   'spot/${spot.id}': true,
   for (final MapEntry(:key, :value) in {
-    'kind': spot.kind.name,
+    'kind': spot.kindText,
     'name': spot.name,
     'person': spot.person,
     'note': spot.note,
@@ -48,7 +48,7 @@ Map<String, Object?> partsOf(Spot spot) => {
   partName(spot.id, placePart): ['${spot.place.lat}', '${spot.place.lon}'],
   partName(spot.id, hungPart): [
     spot.code,
-    spot.status.name,
+    spot.statusText,
     '${spot.hungLat ?? ''}',
     '${spot.hungLon ?? ''}',
     '${spot.accuracy ?? ''}',
@@ -57,9 +57,9 @@ Map<String, Object?> partsOf(Spot spot) => {
   ],
 };
 
-/// hung_by is in [hungPart]. taken_back is only for a laptop that doesn't know
-/// these changes yet.
-const _notParts = ['hung_by', 'taken_back'];
+/// These are in the parts above already. taken_back is only for a laptop that
+/// doesn't know these changes yet.
+const _notParts = ['kind', 'status', 'hung_by', 'taken_back'];
 
 /// What to write down when [before] becomes [after]. Null means: not there.
 Map<String, Object?> difference(Spot? before, Spot? after) {
