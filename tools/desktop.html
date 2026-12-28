@@ -275,7 +275,7 @@ function hints() {
 // Flags and lines look the same from "Whole map" inwards. Further out they shrink with the map, so they never cover it.
 function flagSize() {
   const r = $("stage").getBoundingClientRect(), whole = Math.min(Math.max(100, r.width - 330) / S.map.width, Math.max(100, r.height - 24) / S.map.height);
-  return Math.min(1, Math.max(.4, view.k / whole));
+  return 1.25 * Math.min(1, Math.max(.4, view.k / whole));
 }
 function draw() {
   $("pic").setAttribute("transform", `translate(${view.x} ${view.y}) scale(${view.k})`);
@@ -295,7 +295,7 @@ function draw() {
     o.append(g("circle", { cx: x1, cy: y1, r: 11 * z, fill: "#fff", "fill-opacity": .5, stroke: "#5d6862", "stroke-width": 2 * z, "stroke-dasharray": `${4 * z} ${3 * z}` }));
     if (d > 3 * r) o.append(g("line", { x1: x1 + ux * r, y1: y1 + uy * r, x2: x2 - ux * (r + 6 * z), y2: y2 - uy * (r + 6 * z), stroke: "#5d6862", "stroke-width": 2 * z }), g("path", { d: `M${p(r, 0)} L${p(r + 9 * z, 5 * z)} L${p(r + 9 * z, -5 * z)} Z`, fill: "#5d6862" }));
   }
-  if (z < 1) for (const s of S.spots) {  // a small flag is still easy to click, but never takes a click from the one beside it
+  if (z < 1.1) for (const s of S.spots) {  // a small flag is still easy to click, but never takes a click from the one beside it
     const [cx, cy] = screen(s); o.append(g("circle", { class: "flag", "data-id": s.id, cx, cy, r: 12, fill: "transparent" }));
   }
   for (const s of S.spots) {
