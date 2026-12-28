@@ -41,7 +41,7 @@ const maxPhotoBytes = 1500000;
 /// The draft of a flag that is not in the list yet.
 const newFlagDraft = 'new';
 
-/// Where the last part of the file name is kept, such as "kuba".
+/// Where the name of the user is kept, and the hidden name of this phone.
 const senderDraft = 'sender';
 
 /// Keeps the list and the photos in a database on the phone. The map picture is
@@ -446,6 +446,24 @@ class SpotStore {
   }
 
   Future<void> openEvent(int id) async => _setOpen(await _database, id);
+
+  /// Opens an event with nothing in it. The other events stay as they are.
+  Future<void> newEvent() async {
+    final db = await _database;
+    await db.transaction((action) async {
+      final empty = await action.query(
+        'events',
+        where:
+            'id NOT IN (SELECT event FROM spots) '
+            'AND id NOT IN (SELECT event FROM map)',
+        limit: 1,
+      );
+      final id = empty.isEmpty
+          ? await action.insert('events', {'opened': 0, 'sent': ''})
+          : empty.single['id'] as int;
+      await _setOpen(action, id);
+    });
+  }
 
   /// Remembers that the open event was sent as [file].
   Future<void> markSent(Uint8List file) async {

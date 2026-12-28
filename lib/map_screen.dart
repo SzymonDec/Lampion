@@ -4,12 +4,14 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'buttons.dart';
 import 'camera.dart';
 import 'dialogs.dart';
 import 'event_map.dart';
 import 'events_screen.dart';
 import 'flag_screen.dart';
 import 'gps.dart';
+import 'inbox.dart';
 import 'list_screen.dart';
 import 'map_view.dart';
 import 'move_screen.dart';
@@ -41,6 +43,7 @@ class MapScreen extends StatefulWidget {
     this.gps = const Gps(),
     this.camera = const Camera(),
     this.sender = const Sender(),
+    this.inbox = const Inbox(),
     this.pickFiles = pickEventFiles,
     this.readMapFile = readMapInBackground,
   });
@@ -49,6 +52,7 @@ class MapScreen extends StatefulWidget {
   final Gps gps;
   final Camera camera;
   final Sender sender;
+  final Inbox inbox;
 
   /// Tests replace these two, because they can't use the phone's file window
   /// or work in the background.
@@ -64,12 +68,22 @@ class _MapScreenState extends State<MapScreen> {
   final _spots = ValueNotifier<List<Spot>>([]);
   SavedMap? _map;
 
+  /// True if nothing has changed since the list was sent.
+  bool _isSent = true;
+  bool _hasOthers = false;
+
   bool _loading = true;
   bool _listFailed = false;
   bool _mapFailed = false;
 
   /// True while files are being opened, so a second tap does nothing.
   bool _opening = false;
+
+  /// True while a file waits for an answer, so nothing looks busy.
+  bool _asking = false;
+
+  /// A file from another app that must wait for a moment.
+  Uint8List? _arrived;
 
   late final _me = MyPosition(widget.gps);
   final _mapView = GlobalKey<MapViewState>();
@@ -90,11 +104,13 @@ class _MapScreenState extends State<MapScreen> {
       onPause: _me.stop,
       onResume: () => _watchMe(ask: _me.problem == GpsProblem.off),
     );
+    widget.inbox.listen(_openArrived);
     _start();
   }
 
   @override
   void dispose() {
+    widget.inbox.listen(null);
     _lifecycle.dispose();
     _me.dispose();
     _spots.dispose();
@@ -108,6 +124,7 @@ class _MapScreenState extends State<MapScreen> {
     setState(() => _loading = false);
     unawaited(_watchMe(ask: true));
     await _saveLostPhoto();
+    await _openArrived();
     await _goOnWithNewFlag();
   }
 
@@ -115,7 +132,13 @@ class _MapScreenState extends State<MapScreen> {
   Future<void> _loadSpots() async {
     try {
       final spots = await widget.store.load();
-      if (mounted) setState(() => _spots.value = spots);
+      final events = await widget.store.events();
+      if (!mounted) return;
+      setState(() {
+        _spots.value = spots;
+        _isSent = events.every((e) => !e.isOpen || e.isSent);
+        _hasOthers = events.any((e) => !e.isOpen);
+      });
     } catch (e) {
       debugPrint('Could not read the saved list: $e');
       if (mounted) setState(() => _listFailed = true);
@@ -162,7 +185,7 @@ class _MapScreenState extends State<MapScreen> {
       await _showMessage(Texts.photoSaved, Texts.photoSavedText(name));
     } catch (e) {
       debugPrint('Could not save the lost photo: $e');
-      await _showMessage(Texts.photoNotSaved, '$e');
+      await _showMessage(Texts.photoNotSaved, Texts.tryAgain(e));
     }
   }
 
@@ -187,73 +210,152 @@ class _MapScreenState extends State<MapScreen> {
 
   // ---------- Opening files ----------
 
-  Future<void> _openFiles() async {
+  /// Opens the file that the user tapped in another app, such as WhatsApp.
+  Future<void> _openArrived() async {
+    try {
+      _arrived = await widget.inbox.take() ?? _arrived;
+    } catch (e) {
+      await _showMessage(Texts.notSaved, Texts.tryAgain(e));
+    }
+    final file = _arrived;
+    // If the app is busy, it comes back here when it is ready.
+    if (file == null || !mounted || _loading || _opening || _listFailed) return;
+    _arrived = null;
+    // What was typed on another screen is kept as a draft.
+    Navigator.popUntil(context, (screen) => screen.isFirst);
+    await _openFiles(() async => [file]);
+  }
+
+  /// Opens the files that [getFiles] gives. [wanted] is what the button said.
+  /// Every file is known by its contents, so a wrong one is no problem.
+  Future<void> _openFiles(
+    Future<List<Uint8List>> Function() getFiles, [
+    FileKind? wanted,
+  ]) async {
     if (_opening) return;
     setState(() => _opening = true);
     // Shown at the end, when everything is saved.
     final messages = <_Message>[];
+    final loaded = <FileKind>{};
     try {
-      final files = await widget.pickFiles();
-      final (maps, lists) = (
-        files.where(looksLikeMap),
-        files.where((file) => !looksLikeMap(file)),
-      );
+      final maps = <MapFile>[];
+      final lists = <Uint8List>[];
+      for (final bytes in await getFiles()) {
+        if (!looksLikeMap(bytes)) {
+          lists.add(bytes);
+          continue;
+        }
+        await _openFile(messages, () async {
+          final file = await widget.readMapFile(bytes);
+          maps.add(file);
+          if (file.list case final list?) lists.add(list);
+        });
+      }
       // The lists come first, because a list says which event it is.
       var listsAreGood = true;
       for (final bytes in lists) {
-        if (!await _openFile(_openListFile, bytes, messages)) {
+        if (!await _openFile(messages, () async {
+          if (await _openListFile(bytes, messages)) loaded.add(FileKind.flags);
+        })) {
           listsAreGood = false;
         }
       }
-      for (final bytes in maps) {
+      for (final file in maps) {
         // This map may belong to the event of the list that failed.
         if (!listsAreGood && _flags.isNotEmpty) {
           messages.add((Texts.fileProblem, Texts.mapWaits));
         } else {
-          await _openFile(_openMapFile, bytes, messages);
+          await _openFile(messages, () async {
+            if (await _openMapFile(file)) loaded.add(FileKind.map);
+          });
         }
       }
     } catch (e) {
-      messages.add((Texts.notSaved, '$e'));
+      messages.add((Texts.notSaved, Texts.tryAgain(e)));
     }
     if (!mounted) return;
     setState(() => _opening = false);
     unawaited(_watchMe(ask: true));
+    final failed = messages.any((m) => m.$1 == Texts.fileProblem);
+    if (wanted != null &&
+        !failed &&
+        loaded.isNotEmpty &&
+        !loaded.contains(wanted)) {
+      final isMap = wanted == FileKind.map;
+      messages.insert(0, (
+        isMap ? Texts.notAMap : Texts.notFlags,
+        isMap ? Texts.notAMapText : Texts.notFlagsText,
+      ));
+    }
     for (final (title, text) in messages) {
       await _showMessage(title, text);
     }
+    if (messages.isEmpty && loaded.isNotEmpty && mounted) {
+      _showShortly(Texts.loaded(_eventName));
+    }
+    await _openArrived();
   }
 
   /// Opens one file. False if it failed, and then [messages] says why. One
   /// bad file must not stop the other one.
   Future<bool> _openFile(
-    Future<void> Function(Uint8List bytes, List<_Message> messages) open,
-    Uint8List bytes,
     List<_Message> messages,
+    Future<void> Function() open,
   ) async {
     try {
-      await open(bytes, messages);
+      await open();
       return true;
     } on SpotsFileException catch (e) {
       messages.add((Texts.fileProblem, e.message));
     } on MapFileException catch (e) {
       messages.add((Texts.fileProblem, e.message));
     } catch (e) {
-      messages.add((Texts.notSaved, '$e'));
+      messages.add((Texts.notSaved, Texts.tryAgain(e)));
     }
     return false;
   }
 
-  Future<void> _openListFile(Uint8List bytes, List<_Message> messages) async {
+  Future<bool> _askAboutFile({
+    required String title,
+    required String text,
+    required String yes,
+  }) async {
+    if (!mounted) return false;
+    setState(() => _asking = true);
+    final answer = await askUser(
+      context,
+      title: title,
+      text: text,
+      yes: yes,
+      no: Texts.cancel,
+    );
+    if (mounted) setState(() => _asking = false);
+    return answer;
+  }
+
+  /// False if the user doesn't want this list after all.
+  Future<bool> _openListFile(Uint8List bytes, List<_Message> messages) async {
     final file = readSpots(bytes);
+    if (file.sentBy.isNotEmpty) {
+      final sure = await _askAboutFile(
+        title: Texts.fromPhone(file.sentBy),
+        text: Texts.fromPhoneText,
+        yes: Texts.loadAnyway,
+      );
+      if (!sure) return false;
+    }
+    final hadFlags = _flags.isNotEmpty;
     final (:merged, :another) = await widget.store.saveList(file.spots);
     await _loadEvent();
     if (file.newIds > 0) {
-      messages.add((Texts.newIds, Texts.newIdsText(file.newIds)));
+      messages.add((Texts.newIds, Texts.newIdsText));
     }
-    if (another) messages.add((Texts.otherEvent, Texts.otherEventText));
+    if (another && hadFlags) {
+      messages.add((Texts.otherEvent, Texts.otherEventText));
+    }
     final (:spots, :added, :removed, :movedByBoth) = merged;
-    if (added < spots.length || removed.isNotEmpty) {
+    final hasNew = added > 0 && added < spots.length;
+    if (hasNew || removed.isNotEmpty || movedByBoth.isNotEmpty) {
       messages.add((
         Texts.updated,
         Texts.updatedText(added, removed, movedByBoth),
@@ -263,24 +365,39 @@ class _MapScreenState extends State<MapScreen> {
     if (_map case final map? when !_isRightMap(map.map)) {
       messages.add((Texts.wrongMap, Texts.wrongMapText));
     }
+    return true;
   }
 
-  Future<void> _openMapFile(Uint8List bytes, List<_Message> messages) async {
-    final file = await widget.readMapFile(bytes);
+  /// False if the user doesn't want this map after all.
+  Future<bool> _openMapFile(MapFile file) async {
     if (!_isRightMap(file.map)) {
-      messages.add((Texts.wrongMap, Texts.mapNotOpened));
-      return;
+      // Never put the map of one event under the flags of another one.
+      final other = (await widget.store.events())
+          .where((e) => !e.isOpen && _shows(file.map, flagsOf(e.spots)))
+          .firstOrNull;
+      final sure = await _askAboutFile(
+        title: Texts.anotherMap,
+        text: other == null
+            ? Texts.mapOfNewEvent(_eventName)
+            : Texts.mapOfEvent(nameOf(other), _eventName),
+        yes: other == null ? Texts.newEvent : Texts.openEvent,
+      );
+      if (!sure) return false;
+      other == null
+          ? await widget.store.newEvent()
+          : await widget.store.openEvent(other.id);
+      await _loadEvent();
     }
     await widget.store.saveMap(file.map, file.jpeg);
     await _loadMap();
+    return true;
   }
 
   /// A map of another place would look like a map without flags.
-  bool _isRightMap(EventMap map) =>
-      _flags.isEmpty ||
-      _flags.any((f) => map.contains(f.place.lat, f.place.lon));
+  bool _isRightMap(EventMap map) => _flags.isEmpty || _shows(map, _flags);
 
-  // ---------- Events and sending ----------
+  bool _shows(EventMap map, List<Spot> flags) =>
+      flags.any((f) => map.contains(f.place.lat, f.place.lon));
 
   /// Shows the event that is open now. It may be another one than before.
   Future<void> _loadEvent() async {
@@ -292,35 +409,43 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   Future<void> _openEvents() async {
-    await _push<void>(EventsScreen(store: widget.store));
+    final wanted = await _push<FileKind>(EventsScreen(store: widget.store));
     await _loadEvent();
     if (mounted) await _watchMe(ask: false);
+    if (wanted != null) await _openFiles(widget.pickFiles, wanted);
   }
 
   Future<void> _send() async {
     try {
       final last = await widget.store.loadDraft(senderDraft);
       if (!mounted) return;
+      final choice = await askHowToSend(context, '${last?['name'] ?? ''}');
+      if (choice == null) return;
+      final me = {'name': choice.name, 'phone': '${last?['phone'] ?? newId()}'};
+      await widget.store.saveDraft(senderDraft, me);
       final map = cleanFileName(_map?.map.name ?? '');
       final event = map.isEmpty ? Texts.flagsFile : map;
-      final choice = await askHowToSend(
-        context,
-        '$event-${last?['name'] ?? ''}',
+      final name = '$event-${cleanFileName(choice.name)}.csv';
+      final spots = await widget.store.load();
+      final file = writeSpots(
+        spots,
+        sent: {
+          'sent_by': choice.name,
+          'sent_at': timeWithOffset(DateTime.now()),
+          'sent_from': me['phone']!,
+        },
       );
-      if (choice == null) return;
-      await widget.store.saveDraft(senderDraft, {
-        'name': senderIn(choice.name, event),
-      });
-      final name = '${choice.name}.csv';
-      final file = writeSpots(await widget.store.load());
       final sent = choice.share
           ? await widget.sender.share(name, file)
           : await widget.sender.save(name, file);
       if (!sent) return;
-      await widget.store.markSent(file);
-      if (mounted) _showShortly(Texts.sent(name));
+      await widget.store.markSent(writeSpots(spots));
+      await _loadSpots();
+      if (mounted) {
+        _showShortly(choice.share ? Texts.checkSent : Texts.savedAs(name));
+      }
     } catch (e) {
-      await _showMessage(Texts.notSent, '$e');
+      await _showMessage(Texts.notSent, Texts.tryAgain(e));
     }
   }
 
@@ -491,7 +616,7 @@ class _MapScreenState extends State<MapScreen> {
     try {
       await undo();
     } catch (e) {
-      await _showMessage(Texts.notUndone, '$e');
+      await _showMessage(Texts.notUndone, Texts.tryAgain(e));
     }
     await _loadSpots();
   }
@@ -558,6 +683,13 @@ class _MapScreenState extends State<MapScreen> {
   /// Start and finish come first, so that the flags are drawn above them.
   List<Spot> get _onMap => [...startsAndFinishes(_spots.value), ..._flags];
 
+  /// The map brings the name of the event, because a list has none.
+  String get _eventName => switch (_map?.map.name) {
+    final name? when name.isNotEmpty => name,
+    _ when _spots.value.isEmpty && _map == null => Texts.newEvent,
+    _ => Texts.noName,
+  };
+
   @override
   Widget build(BuildContext context) {
     final ready = !_loading && !_listFailed;
@@ -565,16 +697,21 @@ class _MapScreenState extends State<MapScreen> {
       // The keyboard of the flag screen must not squeeze the map below it.
       resizeToAvoidBottomInset: false,
       appBar: AppBar(
-        title: Text(_flags.isEmpty ? 'Lampion' : hungText(_flags)),
+        toolbarHeight: 72,
+        title: ready ? _title() : const Text('Lampion'),
         actions: [
-          if (ready && !_opening)
-            PopupMenuButton<void>(
-              iconSize: 32,
-              itemBuilder: (_) => [
-                if (_flags.isNotEmpty) _menuItem(Texts.send, _send),
-                _menuItem(Texts.openFiles, _openFiles),
-                _menuItem(Texts.events, _openEvents),
-              ],
+          if (ready && !_opening && _flags.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilledButton.tonalIcon(
+                onPressed: _send,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 56),
+                  textStyle: const TextStyle(fontSize: 20),
+                ),
+                icon: const Icon(Icons.send),
+                label: const Text(Texts.share),
+              ),
             ),
         ],
       ),
@@ -586,7 +723,7 @@ class _MapScreenState extends State<MapScreen> {
             ? const _Explanation(Texts.listNotRead)
             : Column(
                 children: [
-                  if (_opening) const LinearProgressIndicator(),
+                  if (_opening && !_asking) const LinearProgressIndicator(),
                   Expanded(child: _map == null ? _withoutMap() : _withMap()),
                 ],
               ),
@@ -609,22 +746,58 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-  PopupMenuItem<void> _menuItem(String text, VoidCallback onTap) =>
-      PopupMenuItem(
-        onTap: onTap,
-        height: 64,
-        child: Text(text, style: const TextStyle(fontSize: 20)),
-      );
-
-  Widget _withoutMap() => _Explanation(
-    _opening
-        ? Texts.opening
-        : _mapFailed
-        ? Texts.mapNotRead
-        : _flags.isEmpty
-        ? Texts.start
-        : Texts.noMapYet,
+  /// The name of the event. A tap shows the other events and loads files.
+  Widget _title() => InkWell(
+    onTap: _opening ? null : _openEvents,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 64),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _eventName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                if (_flags.isNotEmpty)
+                  // Large text on a small phone must still fit in one line.
+                  FittedBox(
+                    child: Text(
+                      hungText(_flags),
+                      style: const TextStyle(fontSize: 18),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const Icon(Icons.arrow_drop_down, size: 40),
+        ],
+      ),
+    ),
   );
+
+  Widget _withoutMap() => _opening
+      ? const _Explanation(Texts.opening)
+      : _mapFailed
+      ? const _Explanation(Texts.mapNotRead)
+      : _flags.isEmpty
+      ? _Explanation(
+          [
+            Texts.loadMapFirst,
+            if (_hasOthers) Texts.othersAreSafe,
+          ].join('\n\n'),
+          title: Texts.step1,
+        )
+      : const _Explanation(Texts.loadMapNow, title: Texts.step2);
 
   Widget _withMap() => Column(
     children: [
@@ -649,6 +822,10 @@ class _MapScreenState extends State<MapScreen> {
 
   /// One line above the map: what GPS knows, or what the user can do.
   Widget _aboutMe() {
+    if (_flags.isEmpty) return const _NextStep(Texts.loadFlagsNow);
+    if (!_isSent && _flags.every((f) => f.status != Status.planned)) {
+      return const _NextStep(Texts.allHung);
+    }
     final problem = _me.problem;
     final fix = _me.fix;
     final text = switch (problem) {
@@ -677,55 +854,68 @@ class _MapScreenState extends State<MapScreen> {
   Widget _buttons() {
     final hasList = _flags.isNotEmpty;
     final hasMap = _map != null;
-    final openText = hasMap
-        ? Texts.openList
-        : hasList
-        ? Texts.openMap
-        : Texts.openFiles;
+    void Function()? load(FileKind kind) =>
+        _opening ? null : () => _openFiles(widget.pickFiles, kind);
     return Padding(
       padding: const EdgeInsets.all(8),
       child: Row(
         spacing: 8,
         children: [
-          if (hasMap) _BigButton(Texts.findMe, _findMe),
-          if (!hasMap || !hasList)
-            _BigButton(openText, _opening ? null : _openFiles),
-          if (hasList) _BigButton(Texts.list, _openList),
+          if (!hasMap)
+            WideButton(Texts.loadMap, load(FileKind.map))
+          else if (!hasList)
+            WideButton(Texts.loadFlags, load(FileKind.flags))
+          else
+            WideButton(Texts.findMe, _findMe),
+          if (hasList) WideButton(Texts.list, _openList),
         ],
       ),
     );
   }
 }
 
-class _Explanation extends StatelessWidget {
-  const _Explanation(this.text);
+/// What to do now, in large letters above the map.
+class _NextStep extends StatelessWidget {
+  const _NextStep(this.text);
 
   final String text;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Text(text, style: const TextStyle(fontSize: 22)),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+    // It is large already. Even larger would leave no room for the map.
+    child: MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: Text(
+        text,
+        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+      ),
     ),
   );
 }
 
-class _BigButton extends StatelessWidget {
-  const _BigButton(this.text, this.onPressed);
+class _Explanation extends StatelessWidget {
+  const _Explanation(this.text, {this.title});
 
   final String text;
-  final VoidCallback? onPressed;
+  final String? title;
 
   @override
-  Widget build(BuildContext context) => Expanded(
-    child: FilledButton(
-      onPressed: onPressed,
-      style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(72),
-        textStyle: const TextStyle(fontSize: 24),
+  Widget build(BuildContext context) => Center(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 16,
+        children: [
+          if (title case final title?)
+            Text(
+              title,
+              style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+            ),
+          Text(text, style: const TextStyle(fontSize: 22)),
+        ],
       ),
-      child: Text(text, textAlign: TextAlign.center),
     ),
   );
 }

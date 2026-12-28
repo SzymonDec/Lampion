@@ -1,14 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'buttons.dart';
-import 'sender.dart';
 import 'texts.dart';
 
-/// The name of the file without ".csv", and what to do with it.
+/// The name of the user, and what to do with the list.
 typedef SendChoice = ({String name, bool share});
 
-/// Asks for the name of the file. Starts with [name]. Null if the user goes
-/// back.
+/// Asks who sends the list. Starts with [name], which is empty only the first
+/// time. Null if the user goes back.
 Future<SendChoice?> askHowToSend(BuildContext context, String name) =>
     showDialog<SendChoice>(context: context, builder: (_) => _SendDialog(name));
 
@@ -37,9 +36,8 @@ class _SendDialogState extends State<_SendDialog> {
     content: ValueListenableBuilder(
       valueListenable: _name,
       builder: (context, value, _) {
-        final name = cleanFileName(value.text);
-        // "jakuza-" still needs the name of a person.
-        final ready = name.isNotEmpty && !name.endsWith('-');
+        final name = value.text.trim();
+        final ready = name.isNotEmpty;
         void Function()? choose({required bool share}) => ready
             ? () => Navigator.pop(context, (name: name, share: share))
             : null;
@@ -49,13 +47,13 @@ class _SendDialogState extends State<_SendDialog> {
           children: [
             TextField(
               controller: _name,
-              autofocus: !ready,
+              autofocus: widget.name.isEmpty,
+              textCapitalization: TextCapitalization.words,
               autocorrect: false,
               style: const TextStyle(fontSize: 22),
               decoration: const InputDecoration(
-                labelText: Texts.fileName,
-                suffixText: '.csv',
-                helperText: Texts.fileNameHelp,
+                labelText: Texts.yourName,
+                helperText: Texts.yourNameHelp,
                 helperMaxLines: 3,
                 helperStyle: TextStyle(fontSize: 16),
               ),

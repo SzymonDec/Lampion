@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:lampion/camera.dart';
 import 'package:lampion/event_map.dart';
 import 'package:lampion/gps.dart';
+import 'package:lampion/inbox.dart';
 import 'package:lampion/merge.dart';
 import 'package:lampion/sender.dart';
 import 'package:lampion/spot.dart';
@@ -53,7 +54,7 @@ class FakeStore implements SpotStore {
 
   @override
   Future<List<SavedEvent>> events() async => [
-    if (saved.isNotEmpty)
+    if (saved.isNotEmpty || map != null)
       (
         id: 0,
         name: map?.map.name ?? '',
@@ -78,6 +79,13 @@ class FakeStore implements SpotStore {
     if (saved.isNotEmpty) others.add((spots: saved, map: map));
     saved = event.spots;
     map = event.map;
+  }
+
+  @override
+  Future<void> newEvent() async {
+    if (saved.isNotEmpty || map != null) others.add((spots: saved, map: map));
+    saved = [];
+    map = null;
   }
 
   @override
@@ -211,6 +219,27 @@ class FakeCamera implements Camera {
 
   @override
   Future<Uint8List?> lostPhoto() async => lost;
+}
+
+class FakeInbox implements Inbox {
+  Uint8List? file;
+  void Function()? _onArrived;
+
+  /// The user taps [bytes] in another app while Lampion is open.
+  void arrive(List<int> bytes) {
+    file = Uint8List.fromList(bytes);
+    _onArrived?.call();
+  }
+
+  @override
+  Future<Uint8List?> take() async {
+    final taken = file;
+    file = null;
+    return taken;
+  }
+
+  @override
+  void listen(void Function()? onArrived) => _onArrived = onArrived;
 }
 
 class FakeSender implements Sender {
