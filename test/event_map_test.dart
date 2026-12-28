@@ -86,10 +86,10 @@ void main() {
   });
 
   test('explains what is wrong with a map file', () {
-    expectProblem(bytes.sublist(0, 5000), 'not complete');
-    expectProblem(utf8.encode('{"name": "other"}'), 'not a map');
-    expectProblem(utf8.encode('[1, 2]'), 'not a map');
-    expectProblem(changed('lampion_map', 2), 'newer version');
+    expectProblem(bytes.sublist(0, 5000), 'Only a part');
+    expectProblem(utf8.encode('{"name": "other"}'), 'not a Lampion file');
+    expectProblem(utf8.encode('[1, 2]'), 'not a Lampion file');
+    expectProblem(changed('lampion_map', 2), 'newer Lampion');
     expectProblem(changed('x', [1, 2, 3]), 'damaged');
     expectProblem(changed('x', [0, 0, 0, 0]), 'damaged');
     expectProblem(changed('width', 0), 'damaged');

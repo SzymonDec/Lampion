@@ -41,3 +41,23 @@ class SmallButton extends StatelessWidget {
     child: Text(text, textAlign: TextAlign.center),
   );
 }
+
+/// One of the buttons in a row. Together they fill the whole width.
+class WideButton extends StatelessWidget {
+  const WideButton(this.text, this.onPressed, {super.key});
+
+  final String text;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+    child: FilledButton(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(72),
+        textStyle: const TextStyle(fontSize: 24),
+      ),
+      child: Text(text, textAlign: TextAlign.center),
+    ),
+  );
+}

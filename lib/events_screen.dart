@@ -1,11 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'buttons.dart';
 import 'dialogs.dart';
 import 'list_screen.dart';
 import 'spot_store.dart';
 import 'texts.dart';
 
-/// Every event on this phone. A tap opens one and goes back to the map.
+/// What a file has in it. One file can have both.
+enum FileKind { map, flags }
+
+/// What the user calls this event.
+String nameOf(SavedEvent event) =>
+    event.name.isEmpty ? Texts.noName : event.name;
+
+/// Every event on this phone. A tap opens one and goes back to the map. The
+/// buttons below load a file: the map screen gets a [FileKind] and does it.
 class EventsScreen extends StatefulWidget {
   const EventsScreen({super.key, required this.store});
 
@@ -37,7 +46,7 @@ class _EventsScreenState extends State<EventsScreen> {
   Future<void> _delete(SavedEvent event) async {
     if (!await askUser(
       context,
-      title: Texts.deleteTitle(_nameOf(event)),
+      title: Texts.deleteTitle(nameOf(event)),
       text: Texts.deleteText,
       yes: Texts.delete,
       no: Texts.keep,
@@ -59,17 +68,26 @@ class _EventsScreenState extends State<EventsScreen> {
     try {
       await widget.store.deleteEvent(event.id);
     } catch (e) {
-      if (mounted) await showMessage(context, Texts.notDeleted, '$e');
+      if (mounted) {
+        await showMessage(context, Texts.notDeleted, Texts.tryAgain(e));
+      }
     }
     await _load();
   }
 
-  String _nameOf(SavedEvent event) =>
-      event.name.isEmpty ? Texts.noName : event.name;
+  Future<void> _newEvent() async {
+    await widget.store.newEvent();
+    if (mounted) Navigator.pop(context);
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text(Texts.events)),
+    // Large already. Even larger would leave no room for the events.
+    bottomNavigationBar: MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: SafeArea(child: _loadFiles()),
+    ),
     body: SafeArea(
       child: ListView.separated(
         itemCount: _events.length,
@@ -80,7 +98,7 @@ class _EventsScreenState extends State<EventsScreen> {
             onTap: () => _open(event),
             minTileHeight: 96,
             title: Text(
-              _nameOf(event),
+              nameOf(event),
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
             ),
             subtitle: Text(
@@ -102,4 +120,34 @@ class _EventsScreenState extends State<EventsScreen> {
       ),
     ),
   );
+
+  Widget _loadFiles() {
+    final open = _events.where((e) => e.isOpen).firstOrNull;
+    return Padding(
+      padding: const EdgeInsets.all(8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          Text(
+            Texts.loadFor(open == null ? Texts.newEvent : nameOf(open)),
+            style: const TextStyle(fontSize: 20),
+          ),
+          Row(
+            spacing: 8,
+            children: [
+              for (final (text, kind) in [
+                (Texts.loadMap, FileKind.map),
+                (Texts.loadFlags, FileKind.flags),
+              ])
+                WideButton(text, () => Navigator.pop(context, kind)),
+            ],
+          ),
+          if (open != null)
+            SmallButton(text: Texts.startNewEvent, onPressed: _newEvent),
+        ],
+      ),
+    );
+  }
 }

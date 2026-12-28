@@ -34,9 +34,3 @@ String cleanFileName(String name) => name
     .trim()
     .replaceAll(RegExp(r'\.csv$', caseSensitive: false), '')
     .replaceAll(RegExp(r'[\\/:*?"<>|\s]+'), '-');
-
-/// The last part of a file name, such as kuba in jakuza-kuba. The phone
-/// remembers it for the next time.
-String senderIn(String name, String event) => name.startsWith('$event-')
-    ? name.substring(event.length + 1)
-    : name.substring(name.lastIndexOf('-') + 1);

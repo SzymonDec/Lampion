@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'spot.dart';
+import 'texts.dart';
 
 /// The columns Lampion knows. Any other column goes into [Spot.extra].
 const spotColumns = [
@@ -22,6 +23,10 @@ const spotColumns = [
   'moved_lon',
 ];
 
+/// Who sent a list, when, and from which phone. Only in a list from a phone,
+/// because apps such as WhatsApp may give the file another name.
+const sentColumns = ['sent_by', 'sent_at', 'sent_from'];
+
 /// Something is wrong with the file. The message is written for the user.
 class SpotsFileException implements Exception {
   const SpotsFileException(this.message);
@@ -33,7 +38,8 @@ class SpotsFileException implements Exception {
 }
 
 /// The spots from a file, and how many of them had no id and got a new one.
-typedef SpotsFile = ({List<Spot> spots, int newIds});
+/// [sentBy] is empty, unless another phone sent this list.
+typedef SpotsFile = ({List<Spot> spots, int newIds, String sentBy});
 
 /// Reads the contents of spots.csv.
 ///
@@ -41,7 +47,7 @@ typedef SpotsFile = ({List<Spot> spots, int newIds});
 /// read completely or not at all.
 SpotsFile readSpots(List<int> bytes) {
   final rows = _splitRows(_decode(bytes));
-  if (rows.isEmpty) throw const SpotsFileException('The file is empty.');
+  if (rows.isEmpty) throw const SpotsFileException(Texts.notALampionFile);
 
   final columns = [for (final c in rows.first.cells) c.toLowerCase()];
   _checkColumns(columns);
@@ -50,10 +56,12 @@ SpotsFile readSpots(List<int> bytes) {
   final names = <String>{};
   final ids = <String>{};
   var newIds = 0;
+  var sentBy = '';
 
   for (final row in rows.skip(1)) {
-    Never fail(String problem) =>
-        throw SpotsFileException('Line ${row.line}: $problem');
+    Never fail(String problem) => throw SpotsFileException(
+      Texts.mistakeInList('Line ${row.line}: $problem'),
+    );
 
     // Match each cell with the name of its column.
     final values = <String, String>{};
@@ -76,6 +84,7 @@ SpotsFile readSpots(List<int> bytes) {
       return value;
     }
 
+    sentBy = text('sent_by');
     final name = text('name');
     if (name.isEmpty) fail('the spot has no name.');
     if (!names.add(name.toUpperCase())) fail('the name $name is used twice.');
@@ -135,26 +144,33 @@ SpotsFile readSpots(List<int> bytes) {
         movedLon: movedLon,
         extra: {
           for (final MapEntry(:key, :value) in values.entries)
-            if (!spotColumns.contains(key)) key: value,
+            if (!spotColumns.contains(key) && !sentColumns.contains(key))
+              key: value,
         },
       ),
     );
   }
 
   if (spots.isEmpty) {
-    throw const SpotsFileException('There are no spots in this file.');
+    throw const SpotsFileException(Texts.noFlagsInFile);
   }
-  return (spots: spots, newIds: newIds);
+  return (spots: spots, newIds: newIds, sentBy: sentBy);
 }
 
 /// Writes a list that the laptop and Excel can read. Every column that came
-/// with the list is in it, also those that Lampion doesn't know.
-Uint8List writeSpots(List<Spot> spots) {
-  final columns = {...spotColumns, for (final s in spots) ...s.extra.keys};
+/// with the list is in it, also those that Lampion doesn't know. [sent] has
+/// the values of [sentColumns] if the list goes to the laptop.
+Uint8List writeSpots(List<Spot> spots, {Map<String, String> sent = const {}}) {
+  final columns = {
+    ...spotColumns,
+    for (final s in spots) ...s.extra.keys,
+    ...sent.keys,
+  };
   final text = StringBuffer('\uFEFF')..writeln(columns.map(_cell).join(','));
   for (final spot in spots) {
     final values = {
       ...spot.extra,
+      ...sent,
       'id': spot.id,
       'name': spot.name,
       'code': spot.code,
@@ -185,26 +201,21 @@ String _decode(List<int> bytes) {
   try {
     return utf8.decode(bytes);
   } on FormatException {
-    throw const SpotsFileException(
-      'This is not a UTF-8 file. In Excel, save it as "CSV UTF-8".',
-    );
+    // For example a photo, or a list that Excel saved in another way.
+    throw const SpotsFileException(Texts.notALampionFile);
   }
 }
 
 void _checkColumns(List<String> columns) {
-  final missing = [
-    for (final c in ['name', 'lat', 'lon'])
-      if (!columns.contains(c)) c,
-  ];
-  if (missing.isNotEmpty) {
-    throw SpotsFileException(
-      'The file has no column called ${missing.join(', ')}.',
-    );
+  if (!['name', 'lat', 'lon'].every(columns.contains)) {
+    throw const SpotsFileException(Texts.notALampionFile);
   }
   final seen = <String>{};
   for (final c in columns) {
     if (c.isNotEmpty && !seen.add(c)) {
-      throw SpotsFileException('The file has two columns called $c.');
+      throw SpotsFileException(
+        Texts.mistakeInList('There are two columns called $c.'),
+      );
     }
   }
 }
@@ -268,7 +279,9 @@ List<_Row> _splitRows(String text) {
     }
   }
   if (inQuotes) {
-    throw SpotsFileException('Line $rowLine: a quote (") is never closed.');
+    throw SpotsFileException(
+      Texts.mistakeInList('Line $rowLine: a quote (") is never closed.'),
+    );
   }
   endRow();
   return rows;
