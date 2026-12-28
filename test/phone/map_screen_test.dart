@@ -479,7 +479,26 @@ void main() {
       store.loadFails = true;
       await showScreen(tester);
       expect(find.textContaining('could not be read'), findsOneWidget);
-      expect(find.byType(FilledButton), findsNothing);
+      expect(find.byType(FilledButton), findsOneWidget);
+      await tap(tester, 'Send what is saved');
+      expect(sender.shared, ['lampion.db']);
+      expect(find.textContaining('was the file really sent'), findsOneWidget);
+    });
+
+    testWidgets('says once how many flags are unreadable, and shows the rest', (
+      tester,
+    ) async {
+      store.unreadable = 2;
+      await showExample(tester);
+      expect(find.text("2 flags can't be shown"), findsOneWidget);
+      await tap(tester, 'Send what is saved');
+      expect(sender.shared, ['lampion.db']);
+      expect(find.byType(FlagMark), findsNWidgets(7));
+
+      await openEvents(tester);
+      expect(find.textContaining("2 flags can't be shown"), findsOneWidget);
+      await tap(tester, 'example-map');
+      expect(find.byType(AlertDialog), findsNothing);
     });
 
     testWidgets('keeps the flags usable if the map is unreadable', (

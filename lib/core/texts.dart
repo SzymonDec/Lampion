@@ -87,8 +87,15 @@ abstract final class Texts {
 
   // Reading what is saved
   static const listNotRead =
-      'The saved list could not be read. Nothing was deleted. '
-      'Close the app and open it again.';
+      'The saved list could not be read. Nothing was deleted.\n\n'
+      'Close the app and open it again. If that does not help, tap '
+      '"$sendSaved" and send it to the organiser.';
+  static const sendSaved = 'Send what is saved';
+  static String cantShow(int flags) =>
+      flags == 1 ? '1 flag can\'t be shown' : '$flags flags can\'t be shown';
+  static const cantShowText =
+      'Nothing was deleted. Tap "$sendSaved" and send it to the organiser.';
+  static const later = 'Later';
   static const mapNotRead =
       'The saved map could not be read. Your flags are safe. '
       'Tap "$loadMap" and choose the map again.';

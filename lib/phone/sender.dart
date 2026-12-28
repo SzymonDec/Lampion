@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -9,13 +10,25 @@ class Sender {
   const Sender();
 
   /// Opens the phone's share menu. False if the user chose nothing there.
-  Future<bool> share(String name, Uint8List file) async {
-    final result = await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile.fromData(file, mimeType: 'text/csv')],
-        fileNameOverrides: [name],
-      ),
-    );
+  Future<bool> share(String name, Uint8List file) => _share(
+    ShareParams(
+      files: [XFile.fromData(file, mimeType: 'text/csv')],
+      fileNameOverrides: [name],
+    ),
+  );
+
+  /// The same for [files] of any kind that are on the phone already.
+  Future<bool> shareFiles(List<File> files) => _share(
+    ShareParams(
+      files: [
+        for (final file in files)
+          XFile(file.path, mimeType: 'application/octet-stream'),
+      ],
+    ),
+  );
+
+  Future<bool> _share(ShareParams what) async {
+    final result = await SharePlus.instance.share(what);
     return result.status == ShareResultStatus.success;
   }
 

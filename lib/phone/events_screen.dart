@@ -104,6 +104,7 @@ class _EventsScreenState extends State<EventsScreen> {
             subtitle: Text(
               [
                 hungText(flagsOf(event.spots)),
+                if (event.unreadable > 0) Texts.cantShow(event.unreadable),
                 if (event.isOpen) Texts.open,
                 if (!event.isSent) Texts.changesNotSent,
               ].join('\n'),

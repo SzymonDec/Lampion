@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../core/event_map.dart';
@@ -22,11 +22,13 @@ class PhotoTooLargeException implements Exception {
 typedef SavedMap = ({EventMap map, File picture});
 
 /// One event on this phone. [isSent] is true if nothing has changed since the
-/// list was sent, or since it was opened.
+/// list was sent, or since it was opened. [unreadable] is how many flags are
+/// saved but can't be shown.
 typedef SavedEvent = ({
   int id,
   String name,
   List<Spot> spots,
+  int unreadable,
   bool isOpen,
   bool isSent,
 });
@@ -57,50 +59,97 @@ class SpotStore {
   final DatabaseFactory? _factory;
   final String _path;
 
-  /// Opened the first time it is needed, and then kept open.
-  late final Future<Database> _database = (_factory ?? databaseFactory)
-      .openDatabase(
-        _path,
-        options: OpenDatabaseOptions(
-          version: 6,
-          // Wait until each change is really written, in case the battery dies.
-          onConfigure: (db) => db.execute('PRAGMA synchronous = FULL'),
-          onCreate: (db, _) async {
-            await _createSpots(db);
-            await _createPhotos(db);
-            await _addMap(db);
-            await _addHistory(db);
-            await _addDrafts(db);
-            await _addEvents(db);
-          },
-          // Version 1 had no photos, version 2 no map, version 3 no history,
-          // version 4 no drafts and version 5 only one event. The list and the
-          // photos stay as they are.
-          onUpgrade: (db, old, _) async {
-            if (old < 2) await _createPhotos(db);
-            if (old < 3) await _addMap(db);
-            if (old < 4) await _addHistory(db);
-            if (old < 5) await _addDrafts(db);
-            if (old < 6) await _addEvents(db);
-          },
-        ),
-      );
+  late final DatabaseFactory _databases = _factory ?? databaseFactory;
 
-  /// Every saved spot, in the order of the file. Empty if there is no list.
-  /// Flags that were hidden with [hide] are left out.
-  Future<List<Spot>> load() async {
-    final db = await _database;
-    return _load(db, await _openEvent(db));
+  /// Opened the first time it is needed, and then kept open.
+  late final Future<Database> _database = _open();
+
+  Future<Database> _open() async {
+    await _stopIfDamaged();
+    return _databases.openDatabase(
+      _path,
+      options: OpenDatabaseOptions(
+        version: 6,
+        // Wait until each change is really written, in case the battery dies.
+        onConfigure: (db) => db.execute('PRAGMA synchronous = FULL'),
+        onCreate: (db, _) async {
+          await _createSpots(db);
+          await _createPhotos(db);
+          await _addMap(db);
+          await _addHistory(db);
+          await _addDrafts(db);
+          await _addEvents(db);
+        },
+        // Version 1 had no photos, version 2 no map, version 3 no history,
+        // version 4 no drafts and version 5 only one event. The list and the
+        // photos stay as they are.
+        onUpgrade: (db, old, _) async {
+          if (old < 2) await _createPhotos(db);
+          if (old < 3) await _addMap(db);
+          if (old < 4) await _addHistory(db);
+          if (old < 5) await _addDrafts(db);
+          if (old < 6) await _addEvents(db);
+        },
+      ),
+    );
   }
 
-  Future<List<Spot>> _load(DatabaseExecutor db, int event) async {
+  /// Android deletes a damaged database when it is opened in the normal way.
+  /// So we look at it first without the right to write, and stop here if it is
+  /// damaged. Then the file stays, and [files] can still send it.
+  Future<void> _stopIfDamaged() async {
+    if (!await _databases.databaseExists(_path)) return;
+    try {
+      final db = await _databases.openDatabase(
+        _path,
+        options: OpenDatabaseOptions(readOnly: true, singleInstance: false),
+      );
+      try {
+        await db.query('spots');
+      } finally {
+        await db.close();
+      }
+    } catch (e) {
+      // 11 is "damaged" and 26 is "not a database". Anything else, such as a
+      // change that was cut off, is repaired when we open it normally.
+      final code = e is DatabaseException ? (e.getResultCode() ?? 0) & 0xff : 0;
+      if (code == 11 || code == 26) rethrow;
+    }
+  }
+
+  /// The files of the database as they are on the phone. This works even if
+  /// the database can't be opened. The last changes may be in a second file.
+  Future<List<File>> files() async {
+    final path = File(_path).isAbsolute
+        ? _path
+        : '${await _databases.getDatabasesPath()}/$_path';
+    return [
+      File(path),
+      for (final end in ['-journal', '-wal'])
+        if (await File('$path$end').exists()) File('$path$end'),
+    ];
+  }
+
+  /// Every saved spot, in the order of the file. Empty if there is no list.
+  /// Flags that were hidden with [hide] are left out, and so are rows that
+  /// can't be read. [events] says how many those are.
+  Future<List<Spot>> load() async {
+    final db = await _database;
+    return (await _load(db, await _openEvent(db))).spots;
+  }
+
+  Future<({List<Spot> spots, int unreadable})> _load(
+    DatabaseExecutor db,
+    int event,
+  ) async {
     final rows = await db.query(
       'spots',
       where: 'hidden = 0 AND event = ?',
       whereArgs: [event],
       orderBy: 'position',
     );
-    return [for (final row in rows) _fromRow(row)];
+    final spots = [for (final row in rows) ?_tryFromRow(row)];
+    return (spots: spots, unreadable: rows.length - spots.length);
   }
 
   /// Saves a list from a file. Either every spot is saved, or none.
@@ -135,11 +184,27 @@ class SpotStore {
         for (final row in rows)
           if (row['event'] == event) row,
       ];
-      final wasSent = old.isEmpty || await _isSent(action, event);
-      final merged = mergeLists([
+      // A row that can't be read stays as it is, and the plan doesn't replace
+      // it, because it may have a code and a time that are nowhere else.
+      final unreadable = {
         for (final row in old)
-          if (row['hidden'] == 0 || ids.contains(row['id'])) _fromRow(row),
-      ], plan);
+          if (_tryFromRow(row) == null) row['id'],
+      };
+      for (final id in ids.where(unreadable.contains)) {
+        await _change(action, id, {'hidden': 0});
+      }
+      final wasSent = old.isEmpty || await _isSent(action, event);
+      final merged = mergeLists(
+        [
+          for (final row in old)
+            if (row['hidden'] == 0 || ids.contains(row['id']))
+              ?_tryFromRow(row),
+        ],
+        [
+          for (final spot in plan)
+            if (!unreadable.contains(spot.id)) spot,
+        ],
+      );
       final oldById = {for (final row in old) row['id']: row};
       for (final spot in merged.spots) {
         final row = {..._toRow(spot), 'event': event, 'hidden': 0};
@@ -155,7 +220,11 @@ class SpotStore {
         await _hide(action, spot);
       }
       if (wasSent) {
-        await _setSent(action, event, writeSpots(await _load(action, event)));
+        await _setSent(
+          action,
+          event,
+          writeSpots((await _load(action, event)).spots),
+        );
       }
       return (merged: merged, another: event != before);
     });
@@ -212,7 +281,7 @@ class SpotStore {
         whereArgs: [event],
       );
       final flag = make(
-        nextNewName([for (final row in rows) row['name'] as String]),
+        nextNewName([for (final row in rows) '${row['name']}']),
       );
       await action.insert('spots', {..._toRow(flag), 'event': event});
       await _deleteDraft(action, newFlagDraft);
@@ -429,15 +498,14 @@ class SpotStore {
     final events = <SavedEvent>[];
     for (final row in await db.query('events', orderBy: 'opened DESC')) {
       final id = row['id'] as int;
-      final spots = await _load(db, id);
+      final (:spots, :unreadable) = await _load(db, id);
       final map = (await _mapOf(db, id)).firstOrNull;
-      if (spots.isEmpty && map == null) continue;
+      if (spots.isEmpty && unreadable == 0 && map == null) continue;
       events.add((
         id: id,
-        name: map == null
-            ? ''
-            : (jsonDecode(map['details'] as String) as Map)['name'] as String,
+        name: map == null ? '' : _mapName(map),
         spots: spots,
+        unreadable: unreadable,
         isOpen: id == open,
         isSent: await _isSent(db, id),
       ));
@@ -479,10 +547,12 @@ class SpotStore {
         whereArgs: [event],
       );
 
+  /// Never true if a row can't be read, because that row was not sent.
   Future<bool> _isSent(DatabaseExecutor db, int event) async {
     final rows = await db.query('events', where: 'id = ?', whereArgs: [event]);
-    final now = utf8.decode(writeSpots(await _load(db, event)));
-    return rows.single['sent'] == now;
+    final (:spots, :unreadable) = await _load(db, event);
+    return unreadable == 0 &&
+        rows.single['sent'] == utf8.decode(writeSpots(spots));
   }
 
   /// Really deletes an event: its flags, their history, photos and the map.
@@ -628,6 +698,26 @@ Map<String, Object?> _toRow(Spot spot) => {
   'moved_lon': spot.movedLon,
   'extra': jsonEncode(spot.extra),
 };
+
+/// The name of a saved map. A damaged map must not hide the flags.
+String _mapName(Map<String, Object?> row) {
+  try {
+    return (jsonDecode(row['details'] as String) as Map)['name'] as String;
+  } catch (e) {
+    debugPrint('Could not read the name of the map: $e');
+    return '';
+  }
+}
+
+/// The spot in a [row], or null if the row can't be read.
+Spot? _tryFromRow(Map<String, Object?> row) {
+  try {
+    return _fromRow(row);
+  } catch (e) {
+    debugPrint('Could not read a saved flag: $e');
+    return null;
+  }
+}
 
 Spot _fromRow(Map<String, Object?> row) => Spot(
   id: row['id'] as String,

@@ -25,6 +25,9 @@ class FakeStore implements SpotStore {
   bool loadFails = false;
   bool saveFails = false;
 
+  /// How many saved flags of the open event can't be read.
+  int unreadable = 0;
+
   void _save() {
     if (saveFails) throw Exception('phone is full');
   }
@@ -54,19 +57,21 @@ class FakeStore implements SpotStore {
 
   @override
   Future<List<SavedEvent>> events() async => [
-    if (saved.isNotEmpty || map != null)
+    if (saved.isNotEmpty || map != null || unreadable > 0)
       (
         id: 0,
         name: map?.map.name ?? '',
         spots: saved,
+        unreadable: unreadable,
         isOpen: true,
-        isSent: sent == utf8.decode(writeSpots(saved)),
+        isSent: unreadable == 0 && sent == utf8.decode(writeSpots(saved)),
       ),
     for (final (i, event) in others.indexed)
       (
         id: i + 1,
         name: event.map?.map.name ?? '',
         spots: event.spots,
+        unreadable: 0,
         isOpen: false,
         isSent: true,
       ),
@@ -179,6 +184,9 @@ class FakeStore implements SpotStore {
   }
 
   @override
+  Future<List<File>> files() async => [File('lampion.db')];
+
+  @override
   Future<void> close() async {}
 
   // SpotStore has private parts that a test can't write.
@@ -258,6 +266,12 @@ class FakeSender implements Sender {
 
   @override
   Future<bool> share(String name, Uint8List file) => _send(shared, name, file);
+
+  @override
+  Future<bool> shareFiles(List<File> files) async {
+    shared.addAll(files.map((f) => f.path));
+    return finishes;
+  }
 
   @override
   Future<bool> save(String name, Uint8List file) => _send(saved, name, file);

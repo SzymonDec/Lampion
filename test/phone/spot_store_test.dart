@@ -453,6 +453,154 @@ void main() {
     expect(await store.loadMap(), isNotNull);
   });
 
+  group('a row that can\'t be read', () {
+    /// Works on the database directly, as nothing in the app can do this.
+    Future<T> inDatabase<T>(Future<T> Function(Database db) action) async {
+      await store.close();
+      final db = await databaseFactoryFfi.openDatabase(
+        '${folder.path}/test.db',
+      );
+      final result = await action(db);
+      await db.close();
+      store = openStore();
+      return result;
+    }
+
+    Future<void> damage(String id, Map<String, Object?> values) => inDatabase(
+      (db) => db.update('spots', values, where: 'id = ?', whereArgs: [id]),
+    );
+
+    Future<Map<String, Object?>> rowOf(String id) => inDatabase(
+      (db) async =>
+          (await db.query('spots', where: 'id = ?', whereArgs: [id])).single,
+    );
+
+    for (final (what, values) in [
+      ('an unknown kind', {'kind': 'tower'}),
+      ('an unknown status', {'status': 'lost'}),
+      ('damaged extra columns', {'extra': '{"colour":'}),
+      ('a text as its place', {'lat': 'here'}),
+      ('a name that is no text', {'name': Uint8List(2)}),
+    ]) {
+      test('with $what hides no other flag', () async {
+        await store.saveList([start, hungFlag]);
+        await damage(hungFlag.id, values);
+        expect((await store.load()).map((s) => s.id), [start.id]);
+        final event = (await store.events()).single;
+        expect((event.spots.length, event.unreadable), (1, 1));
+        expect((await store.addNewFlag(makeNew)).name, 'New-1');
+      });
+    }
+
+    test('stays as it is when a newer list comes', () async {
+      await store.saveList([start, hungFlag]);
+      await damage(hungFlag.id, {'kind': 'tower'});
+      final before = await rowOf(hungFlag.id);
+
+      // The plan has it, and then it doesn't.
+      for (final plan in [
+        [start, hungFlag],
+        [start],
+      ]) {
+        final (:merged, :another) = await store.saveList(plan);
+        expect(merged.removed, isEmpty);
+        expect((merged.added, another), (0, false));
+        expect(await rowOf(hungFlag.id), before);
+        expect((await store.events()).single.unreadable, 1);
+      }
+    });
+
+    test('is counted again when a hidden one is back in the plan', () async {
+      await store.saveList([start, hungFlag]);
+      await store.hide(hungFlag.id);
+      await damage(hungFlag.id, {'kind': 'tower'});
+      expect((await store.events()).single.unreadable, 0);
+      final before = await rowOf(hungFlag.id);
+      await store.saveList([start, hungFlag]);
+      expect((await store.events()).single.unreadable, 1);
+      expect(await rowOf(hungFlag.id), {...before, 'hidden': 0});
+    });
+
+    test('was never sent', () async {
+      await store.saveList([start, hungFlag]);
+      await damage(hungFlag.id, {'kind': 'tower'});
+      expect((await store.events()).single.isSent, isFalse);
+      await store.markSent(writeSpots(await store.load()));
+      expect((await store.events()).single.isSent, isFalse);
+    });
+
+    test('keeps its event, even if it is the only one there', () async {
+      await store.saveList([hungFlag]);
+      await damage(hungFlag.id, {'kind': 'tower'});
+      expect((await store.events()).single.unreadable, 1);
+      // Another list must not be mixed with it.
+      expect((await store.saveList([start])).another, isTrue);
+      expect(await store.events(), hasLength(2));
+    });
+
+    test('is not changed by anything, and nothing says it was', () async {
+      await store.saveList([start, hungFlag]);
+      await damage(hungFlag.id, {'kind': 'tower'});
+      final before = await rowOf(hungFlag.id);
+      await expectLater(
+        store.update(hungFlag.id, (s) => s.withCode('XY')),
+        throwsArgumentError,
+      );
+      await expectLater(store.hide(hungFlag.id), throwsArgumentError);
+      expect(await rowOf(hungFlag.id), before);
+    });
+
+    test('of a map hides no flags', () async {
+      await store.saveList([hungFlag]);
+      await store.saveMap(map, Uint8List(1));
+      await inDatabase((db) => db.update('map', {'details': '{'}));
+      expect((await store.events()).single.name, '');
+      expect(await store.load(), hasLength(1));
+    });
+  });
+
+  group('the files of the database', () {
+    test('have everything that is saved', () async {
+      await store.saveList([start, hungFlag]);
+      final file = (await store.files()).single;
+      final copy = await file.copy('${folder.path}/copy.db');
+      final other = SpotStore(factory: databaseFactoryFfi, path: copy.path);
+      expect((await other.load()).map(values), [
+        values(start),
+        values(hungFlag),
+      ]);
+      await other.close();
+    });
+
+    test('are there and unchanged when it can\'t be opened', () async {
+      final path = '${folder.path}/damaged.db';
+      final bytes = List.filled(5000, 7);
+      File(path).writeAsBytesSync(bytes);
+      final damaged = SpotStore(factory: databaseFactoryFfi, path: path);
+      await expectLater(damaged.load(), throwsA(isA<DatabaseException>()));
+      // This is there if the phone stopped in the middle of a change.
+      File('$path-journal').writeAsBytesSync([1]);
+      final files = await damaged.files();
+      expect(files.map((f) => f.path), [path, '$path-journal']);
+      expect(files.first.readAsBytesSync(), bytes);
+    });
+
+    test('never open for writing if the list is damaged', () async {
+      await store.saveList([
+        for (var n = 0; n < 500; n++)
+          Spot(id: 's$n', name: '$n', lat: 52.1, lon: 19.6, note: 'x' * 90),
+      ]);
+      // The beginning, with the tables, stays good.
+      final path = '${folder.path}/damaged.db';
+      final bytes = (await store.files()).single.readAsBytesSync();
+      bytes.fillRange(bytes.length ~/ 2, bytes.length, 7);
+      File(path).writeAsBytesSync(bytes);
+      final damaged = SpotStore(factory: databaseFactoryFfi, path: path);
+      await expectLater(damaged.load(), throwsA(isA<DatabaseException>()));
+      expect(File(path).readAsBytesSync(), bytes);
+    });
+  });
+
   group('events', () {
     // Another event, with a flag that has the same name and code.
     const other = Spot(id: 'sother', name: 'S1', lat: 53.1, lon: 20.6);
