@@ -58,9 +58,7 @@ def settings(path):
 
 
 def write_safely(path, text):
-    new = path.with_name(path.name + ".new")
-    new.write_text(text, encoding="utf-8")
-    new.replace(path)
+    L.swap_in(path, text.replace("\n", os.linesep).encode())
 
 
 def run(function, **values):

@@ -6,9 +6,11 @@ the size of one degree is known (WGS84):
     north  111132.95 - 559.82 cos 2p + 1.18 cos 4p   at 52.1: 111269 m
     east   111412.84 cos p - 93.5 cos 3p             at 52.1:  68525 m
 """
-import contextlib, io, tempfile, unittest
+import contextlib, io, os, tempfile, unittest
 from pathlib import Path
+from unittest import mock
 
+import desktop, sync
 import lampion as L
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
@@ -158,6 +160,19 @@ class Files(unittest.TestCase):
     def test_a_quote_that_is_never_closed_does_not_swallow_flags(self):
         # Flags 2 and 3 would become part of the note of flag 1, without a word.
         self.refuses('name,lat,lon,note\n1,52.1,19.6,"big tree\n2,52.1,19.7,\n3,52.1,19.8,\n', "never closed")
+
+    def test_a_new_file_is_on_the_disk_before_the_old_one_goes(self):
+        spots = [dict(id="s1", name="1", lat="52.1", lon="19.6")]
+        for save in (lambda p: L.save_spots(p, L.FIELDS, spots, copy_old=False), lambda p: desktop.write_safely(p, "new 1"),
+                     lambda p: sync.swap_in(p, b"new 1")):
+            path, seen = self.file("a.csv", "old"), []
+
+            def fsync(_):
+                seen.append((path.read_text(), "1" in path.with_name("a.csv.new").read_text(encoding="utf-8-sig")))
+            with mock.patch.object(os, "fsync", fsync):
+                save(path)
+            self.assertEqual(seen, [("old", True)])  # the new file is complete and the old one still there
+            self.assertIn("1", path.read_text(encoding="utf-8-sig"))
 
 
 if __name__ == "__main__":

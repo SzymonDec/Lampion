@@ -21,7 +21,7 @@ courses.csv  who uses which spot. Columns: course, spot, role, near.
 
 The same spot can be a PK for TZ, a PS for TU and nothing for TD.
 """
-import argparse, base64, csv, io, json, math, re, struct, sys, uuid
+import argparse, base64, csv, io, json, math, os, re, struct, sys, uuid
 import xml.etree.ElementTree as ET
 from datetime import datetime
 from pathlib import Path
@@ -153,23 +153,37 @@ def read_spots(path, quiet=False, no_place=None):
     return columns, spots
 
 
+def swap_in(path, data):
+    """Write a new file, wait until it is really on the disk, and only then swap it with the old one.
+
+    Without the waiting, the file could be empty after the power goes.
+    """
+    new = path.with_name(path.name + ".new")
+    with open(new, "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    new.replace(path)
+
+
 def save_spots(path, columns, spots, copy_old=True):
-    """Write a new file first, keep a copy of the old one, then swap them."""
+    """Keep a copy of the old list, then swap in the new one."""
     path = Path(path)
     columns = FIELDS + [c for c in columns if c and c not in FIELDS]
-    new, comma = path.with_name(path.name + ".new"), ","
+    comma = ","
     if path.exists():  # Polish Excel uses semicolons, so keep what the file had
-        head = path.open(encoding="utf-8-sig").readline()
+        with path.open(encoding="utf-8-sig") as f:
+            head = f.readline()
         comma = ";" if head.count(";") > head.count(",") else ","
-    with open(new, "w", encoding="utf-8-sig", newline="") as f:
-        w = csv.DictWriter(f, columns, delimiter=comma, extrasaction="ignore", restval="")
-        w.writeheader()
-        w.writerows(spots)
+    text = io.StringIO(newline="")
+    w = csv.DictWriter(text, columns, delimiter=comma, extrasaction="ignore", restval="")
+    w.writeheader()
+    w.writerows(spots)
     if path.exists() and copy_old:
         copy = path.with_name(f"{path.stem}-before-{datetime.now():%Y%m%d-%H%M%S-%f}{path.suffix}")
         copy.write_bytes(path.read_bytes())
         print(f"Your old list is kept as {copy.name}")
-    new.replace(path)
+    swap_in(path, text.getvalue().encode("utf-8-sig"))
 
 
 def no_ids(path):
